@@ -33,3 +33,5 @@ Thumbs.db
 # Plannings exportés (NetYpareo, iCal) : données professionnelles, jamais dans Git
 *.ics
 *.ical
+.brief-eleve/
+planning-latest.ics

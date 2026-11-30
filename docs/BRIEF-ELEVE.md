@@ -79,6 +79,9 @@ Prudence :
 - Un **lien d'abonnement iCal** donne accès au planning à quiconque le possède. Ne pas le partager, ne pas le committer (`*.ics` est dans `.gitignore`).
 - Exporter son propre planning pour son usage professionnel est un usage normal du portail. Avant de partager un fichier qui contient d'autres personnes (collègues, apprentis), vérifier les règles internes de l'établissement.
 
+### 1 bis. Automatiser l'export (recommandé)
+Si le portail fournit un **lien d'abonnement iCal**, `scripts/planning-sync/` le télécharge chaque jour dans un dossier local (tâche planifiée Windows, sans identifiant, lecture seule). L'app relit ce dossier à chaque ouverture (Chrome/Edge). Installation en 5 minutes : `scripts/planning-sync/README.md`.
+
 ### 2. Importer et rattacher
 - Onglet **Sections** → « Choisir un fichier ». Ré-importer chaque semaine ou chaque mois : les créneaux **nouveaux, déplacés et disparus** sont signalés. Seuls les créneaux de la même période, du même type d'export et des mêmes sections peuvent être marqués « disparus ».
 - Les créneaux sont rattachés à une section par des **règles de mots-clés** (TMELEC, BTS1… fournies par défaut, modifiables). La matière est reconnue par « maths » ou « physique / chimie / sciences ». Les intitulés non reconnus sont listés avec un bouton pour créer la règle.

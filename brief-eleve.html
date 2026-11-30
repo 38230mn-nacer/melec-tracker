@@ -463,7 +463,7 @@ function classify(e) {
   const r = P.rules.find(r => r.match.split('|').map(k => norm(k).trim()).filter(Boolean).some(k => t.includes(k)));
   return { section: r?.section || '', level: r?.level || '', subject: SUBJ.maths.test(t) ? 'maths' : SUBJ.pc.test(t) ? 'pc' : '', isEval: EVAL_RX.test(t) };
 }
-function importEvents(list, source, origin) {
+function importEvents(list, source, origin, quiet) {
   const P = planning(), s0 = snap(), first = !P.events.length;
   const evs = list.filter(e => e.start).map(e => ({ uid: e.uid || 'h' + hash(e.start + '|' + (e.summary || '')), start: e.start, end: e.end && e.end > e.start ? e.end : e.start,
     summary: (e.summary || '').trim(), location: (e.location || '').trim(), desc: (e.desc || '').slice(0, 300), cancelled: !!e.cancelled, origin }));
@@ -482,7 +482,52 @@ function importEvents(list, source, origin) {
   for (const o of P.events) if (!seen.has(o.uid) && (o.origin || origin) === origin && o.start >= min && o.start <= max && secs.has(classify(o).section || '?') && o.status !== 'annule') { o.status = 'annule'; removed++; }
   P.events.sort((a, b) => a.start > b.start ? 1 : -1);
   P.imports.unshift({ date: TODAY(), source, count: evs.length, added, moved, removed, range: [min.slice(0, 10), max.slice(0, 10)] }); P.imports = P.imports.slice(0, 20);
-  view = 'sections'; save(`Planning importé : ${evs.length} créneaux` + (first ? '.' : ` — ${added} nouveau(x), ${moved} déplacé(s), ${removed} disparu(s).`), s0);
+  if (!quiet) view = 'sections';
+  save(`Planning importé : ${evs.length} créneaux` + (first ? '.' : ` — ${added} nouveau(x), ${moved} déplacé(s), ${removed} disparu(s).`), s0);
+}
+// ---------------- Synchronisation depuis un dossier local (rempli par scripts/planning-sync) ----------------
+// API « File System Access » (Chrome, Edge) : accès en LECTURE au seul dossier choisi. Le lien au dossier est gardé dans IndexedDB.
+const FS_OK = typeof window.showDirectoryPicker === 'function';
+let syncNeeded = false;
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open('brief-eleve', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function kv(key, val) {
+  const db = await idb();
+  return new Promise((res, rej) => { const st = db.transaction('kv', val === undefined ? 'readonly' : 'readwrite').objectStore('kv'); const q = val === undefined ? st.get(key) : val === null ? st.delete(key) : st.put(val, key); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+}
+async function latestPlanningFile(dir) {
+  let best = null;
+  for await (const [name, h] of dir.entries()) {
+    if (h.kind !== 'file' || !/\.(ics|csv)$/i.test(name)) continue;
+    if (/latest/i.test(name)) return { name, h };
+    const f = await h.getFile(); if (!best || f.lastModified > best.t) best = { name, h, t: f.lastModified };
+  }
+  return best;
+}
+async function syncFolder(dir, interactive) {
+  dir = dir || await kv('planDir'); if (!dir) { if (interactive) toast('Aucun dossier lié.'); return; }
+  let perm = dir.queryPermission ? await dir.queryPermission({ mode: 'read' }) : 'granted';
+  if (perm !== 'granted') {
+    if (!interactive) { syncNeeded = true; render(); return; }
+    perm = await dir.requestPermission({ mode: 'read' }); if (perm !== 'granted') return toast('Accès au dossier refusé.');
+  }
+  syncNeeded = false;
+  const best = await latestPlanningFile(dir); if (!best) return toast('Aucun fichier .ics ou .csv dans « ' + dir.name + ' ».');
+  const txt = await (await best.h.getFile()).text(), h = hash(txt), P = planning();
+  P.lastSync = new Date().toISOString(); P.dirName = dir.name;
+  if (P.lastHash === h) { save(interactive ? 'Planning déjà à jour (' + best.name + ').' : null); return; }
+  P.lastHash = h; const ics = /BEGIN:VCALENDAR/.test(txt);
+  importEvents(ics ? parseICS(txt) : parseCSV(txt), best.name + ' (synchro)', ics ? 'ics' : 'csv', !interactive);
+}
+async function linkFolder() { const d = await window.showDirectoryPicker({ id: 'brief-planning', mode: 'read' }); await kv('planDir', d); planning().lastHash = null; await syncFolder(d, true); }
+async function unlinkFolder() { await kv('planDir', null); const P = planning(); delete P.dirName; delete P.lastSync; delete P.lastHash; syncNeeded = false; save('Dossier délié (le planning importé est conservé).'); }
+function syncBox() {
+  const P = planning();
+  if (!FS_OK) return `<p class="small mute" style="margin-top:8px">🔄 Synchronisation automatique : disponible dans Chrome ou Edge. Ici, utilise l'import manuel.</p>`;
+  return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><b>🔄 Synchronisation automatique</b>
+  <p class="small mute">Le script <code>scripts/planning-sync</code> dépose chaque jour le planning dans un dossier de ton PC ; l'application relit ce dossier à chaque ouverture.</p>
+  ${P.dirName ? `<p class="small">Dossier lié : <b>${esc(P.dirName)}</b>${P.lastSync ? ' · dernière lecture ' + new Date(P.lastSync).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</p>
+  <div class="row"><button class="sm ${syncNeeded ? 'warn' : ''}" data-a="syncnow">${syncNeeded ? 'Autoriser et synchroniser' : 'Synchroniser maintenant'}</button><button class="sm ghost" data-a="unlinkdir">Délier</button></div>`
+  : `<button class="sm pri" data-a="linkdir">Lier le dossier du planning…</button>`}</div>`;
 }
 function units() {
   const U = {};
@@ -525,7 +570,7 @@ function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
   document.getElementById('yearLbl').textContent = 'année ' + S.settings.year + (S.settings.pseudo ? ' · pseudonymes' : '');
   const m = document.getElementById('main');
-  m.innerHTML = backupAlert() + ({ today: vToday, student: vStudent, sections: vSections, registry: vRegistry, data: vData })[view]();
+  m.innerHTML = backupAlert() + (syncNeeded && view !== 'sections' ? `<div class="alert">🔄 Nouveau planning peut-être disponible dans « ${esc(planning().dirName || 'dossier lié')} ». <button class="sm pri" data-a="syncnow">Synchroniser (1 clic)</button></div>` : '') + ({ today: vToday, student: vStudent, sections: vSections, registry: vRegistry, data: vData })[view]();
   bind(m);
 }
 function regAlert() {
@@ -664,6 +709,7 @@ function vSections() {
   <p class="small">Dans NetYpareo, exporte ton planning (format <b>iCal / .ics</b> si le portail le propose, sinon un tableau <b>CSV</b>), puis choisis le fichier ici. L'application ne se connecte à aucun serveur et ne conserve aucun identifiant : le fichier est lu dans ce navigateur, rien n'est envoyé.</p>
   <div class="row"><button class="pri" data-a="icsimp">Choisir un fichier .ics ou .csv…</button><input type="file" id="icsFile" accept=".ics,.ical,.csv,.txt,text/calendar,text/csv" class="hidden">
   ${P.events.length ? `<button class="ghost sm" data-a="icsclear" style="color:var(--red)">Effacer le planning</button>` : ''}</div>
+  ${syncBox()}
   ${last ? `<p class="small mute" style="margin-top:8px">Dernier import : ${fmtD(last.date)} · ${esc(last.source)} · ${last.count} créneaux du ${fmtD(last.range[0])} au ${fmtD(last.range[1])}${P.imports.length > 1 ? ` · ${last.added} nouveau(x), ${last.moved} déplacé(s), ${last.removed} disparu(s)` : ''}.</p>` : ''}
   ${changes.length ? `<p style="margin:8px 0 4px"><b>Changements à venir détectés</b></p><ul class="list">${changes.map(e => `<li><span class="chip ${e.status === 'annule' ? 'r' : e.status === 'deplace' ? 'o' : 'b'}">${{ annule: 'disparu', deplace: 'déplacé', nouveau: 'nouveau' }[e.status]}</span><span class="grow small">${esc(e.summary)}</span><span class="small">${fmtD(e.start.slice(0, 10))} ${e.start.slice(11)}${e.prev ? ' (avant : ' + fmtD(e.prev.slice(0, 10)) + ' ' + e.prev.slice(11) + ')' : ''}</span></li>`).join('')}</ul>` : ''}</div>
   ${P.events.length ? `<div class="card"><h2>🔤 Reconnaissance des sections</h2><p class="small mute">Un créneau est rattaché à la première règle dont un mot-clé apparaît dans son intitulé (mots-clés séparés par |). La matière est reconnue par « maths » / « physique, chimie, sciences ».</p>
@@ -739,6 +785,10 @@ function bind(m) {
     if (a === 'safe') { const c = JSON.parse(snap()); c.students.forEach(s => { s.name = s.alias; s.parent = ''; s.notes = s.notes.map(n => ({ ...n, text: '[note masquée]' })); }); if (c.planning) c.planning.events.forEach(e => { e.desc = ''; e.location = ''; }); return download(`BriefEleve_SAFE_${TODAY()}.json`, JSON.stringify(c, null, 1)); }
     if (a === 'imp') return document.getElementById('impFile').click();
     if (a === 'icsimp') return document.getElementById('icsFile').click();
+    const fsErr = er => { if (er && er.name !== 'AbortError') toast('Synchronisation impossible : ' + er.message); };
+    if (a === 'linkdir') { linkFolder().catch(fsErr); return; }
+    if (a === 'syncnow') { syncFolder(null, true).catch(fsErr); return; }
+    if (a === 'unlinkdir') { unlinkFolder().catch(fsErr); return; }
     if (a === 'icsclear') { if (confirm('Effacer le planning importé, les règles et le suivi des sections ?')) { const s0 = snap(); delete S.planning; save('Planning effacé.', s0); } return; }
     if (a === 'addrule') { const m = document.getElementById('rMatch').value.trim(), sec = document.getElementById('rSection').value.trim(); if (!m || !sec) return toast('Mots-clés et section obligatoires.'); const s0 = snap(); planning().rules.unshift({ id: uid(), match: m, section: sec, level: document.getElementById('rLevel').value }); return save('Règle ajoutée.', s0); }
     if (d.delrule) { const s0 = snap(); const P = planning(); P.rules = P.rules.filter(r => r.id !== d.delrule); return save('Règle supprimée.', s0); }
@@ -785,6 +835,7 @@ function importFile(f) {
 }
 function applyTheme() { let t = ''; try { t = localStorage.getItem('brief_theme') || ''; } catch (e) {} if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
 applyTheme(); render();
+if (FS_OK) kv('planDir').then(d => d && syncFolder(d, false)).catch(() => {}); // relecture automatique à l'ouverture
 </script>
 </body>
 </html>
