@@ -28,6 +28,8 @@ Portail (lien d'abonnement iCal)  ──GET quotidien──▶  sync_planning.py
 4. **Dans Brief élève** (Chrome ou Edge) : onglet Sections → « Lier le dossier du planning… » → choisir `Documents\BriefEleve\planning`.
    À chaque ouverture, l'app relit le dernier planning. Si le navigateur redemande l'autorisation, un bandeau « Synchroniser (1 clic) » apparaît. Pour supprimer ce clic, choisir « Autoriser à chaque visite » quand Chrome le propose.
 
+Régler la reconnaissance des sections : `py -3 scripts\planning-sync\sync_planning.py --intitules` liste les intitulés de cours du planning, avec le nombre de créneaux et d'heures. Reporter les mots-clés utiles dans Brief élève (Sections → Reconnaissance des sections).
+
 Vérifier : `py -3 scripts\planning-sync\sync_planning.py --status` (le lien reste masqué). Désinstaller : `Unregister-ScheduledTask -TaskName 'BriefEleve - Planning' -Confirm:$false`.
 
 macOS / Linux : `python3 sync_planning.py --setup`, puis une ligne cron, par exemple `45 6 * * * python3 /chemin/scripts/planning-sync/sync_planning.py`.

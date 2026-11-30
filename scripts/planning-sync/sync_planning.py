@@ -7,6 +7,7 @@ aucune connexion au compte, aucune écriture côté serveur. Brief élève relit
   python sync_planning.py --setup     # une fois : colle le lien iCal (non affiché) et choisis le dossier
   python sync_planning.py             # télécharge ; ne crée un fichier que si le planning a changé
   python sync_planning.py --status    # affiche la configuration (lien masqué) et la dernière synchro
+  python sync_planning.py --intitules # liste les intitulés de cours trouvés (pour régler la reconnaissance des sections)
 
 Le lien peut aussi venir de la variable d'environnement BRIEF_PLANNING_URL.
 Bibliothèque standard uniquement. Python 3.8+.
@@ -116,6 +117,35 @@ def sync(conf):
     return 0
 
 
+def intitules(conf):
+    """Intitulés distincts (SUMMARY) avec leur nombre et leurs heures : pour créer les règles de sections dans Brief élève."""
+    f = pathlib.Path(conf["dir"]).expanduser() / "planning-latest.ics"
+    if not f.exists():
+        die("aucun planning téléchargé : lance d'abord la synchro.", 1)
+    text = f.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n")
+    text = text.replace("\n ", "").replace("\n\t", "")  # lignes iCal repliées
+    stats, cur = {}, {}
+    for line in text.split("\n"):
+        if line == "BEGIN:VEVENT":
+            cur = {}
+        elif line.startswith("SUMMARY"):
+            cur["s"] = line.split(":", 1)[1].replace("\\,", ",").replace("\\;", ";").strip()
+        elif line.startswith(("DTSTART", "DTEND")):
+            cur[line[:5] == "DTSTA" and "a" or "b"] = line.split(":", 1)[1].strip()
+        elif line == "END:VEVENT":
+            k = cur.get("s", "(sans titre)"); n, h = stats.get(k, (0, 0.0))
+            try:
+                fmt = "%Y%m%dT%H%M%S"
+                dur = (datetime.datetime.strptime(cur["b"][:15], fmt) - datetime.datetime.strptime(cur["a"][:15], fmt)).total_seconds() / 3600
+            except (KeyError, ValueError):
+                dur = 0.0
+            stats[k] = (n + 1, h + dur)
+    for k, (n, h) in sorted(stats.items(), key=lambda x: -x[1][1]):
+        print(f"{n:4d} créneaux  {h:6.1f} h   {k}")
+    print(f"{len(stats)} intitulés distincts.")
+    return 0
+
+
 def status(conf):
     print("Configuration :", CONF if CONF.exists() else "(aucune)")
     print("Lien :", masked(check_url(conf["url"])) if conf.get("url") else "(non configuré)")
@@ -130,8 +160,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Synchronise le lien iCal du planning vers un dossier local (lecture seule).")
     ap.add_argument("--setup", action="store_true", help="configurer le lien iCal et le dossier")
     ap.add_argument("--status", action="store_true", help="afficher la configuration")
+    ap.add_argument("--intitules", action="store_true", help="lister les intitulés de cours du dernier planning")
     a = ap.parse_args()
     if a.setup:
         setup(); sys.exit(0)
     c = load_conf()
-    sys.exit(status(c) if a.status else sync(c))
+    sys.exit(status(c) if a.status else intitules(c) if a.intitules else sync(c))
