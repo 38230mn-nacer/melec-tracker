@@ -38,3 +38,8 @@ La chaîne V4.7.8 validée est conservée pour le sujet/corrigé Word avec équa
 ## Second cerveau
 - `second-brain/` : kit de vérification déterministe du coffre Obsidian (lint, citations, hooks Claude Code) — voir `second-brain/README.md` ;
 - `scripts/check-registry.mjs` : tests du registre Brief élève, exécutés en CI.
+
+## Planning autonome (NACER OS V4)
+- `INSTALLER_PLANNING.cmd` : installation guidée sans droits administrateur ; `DESINSTALLER_PLANNING.cmd` ; `SYNCHRONISER_PLANNING.cmd` ;
+- `scripts/nacer-planning/` : moteur (lecture seule, DPAPI, résilience) — voir son README ;
+- `docs/SOURCE-COMMUNE.md` + `schemas/nacer-os.schema.json` : contrat de données partagé (6 couches séparées).

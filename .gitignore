@@ -35,3 +35,7 @@ Thumbs.db
 *.ical
 .brief-eleve/
 planning-latest.ics
+
+# Python
+__pycache__/
+*.pyc
