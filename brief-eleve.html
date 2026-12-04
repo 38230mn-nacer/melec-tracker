@@ -410,16 +410,26 @@ function download(name, text, type = 'application/json') { const a = document.cr
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast('Copié.'); } catch (e) { prompt('Copie manuelle :', t); } }
 
 // ---------------- Planning professionnel : import ICS / CSV (fichier exporté par l'utilisateur), lecture seule, local ----------------
+// Règles de SECOURS (import manuel .ics/.csv). Avec le moteur NACER OS, la reconnaissance vient de planning-officiel.json.
+const SECTION_L = { 'BTS-1C': 'BTS 1C', 'BTS-2C': 'BTS 2C', '1MELEC-A': 'Première MELEC A', '1MELEC-C': 'Première MELEC C', 'TMELEC-A': 'Terminale MELEC A', 'TMELEC-C': 'Terminale MELEC C' };
+const LEVEL_OF = { 'BTS-1C': 'BTS1', 'BTS-2C': 'BTS2', '1MELEC-A': '1MELEC', '1MELEC-C': '1MELEC', 'TMELEC-A': 'TMELEC', 'TMELEC-C': 'TMELEC' };
+const secL = c => SECTION_L[c] || c;
 const DEFAULT_RULES = [
-  { id: 'r1', match: 'tmelec|t melec|tle melec|term melec|terminale melec', section: 'TMELEC', level: 'TMELEC' },
-  { id: 'r2', match: '1melec|1 melec|1re melec|premiere melec', section: '1MELEC', level: '1MELEC' },
-  { id: 'r3', match: 'bts1|bts 1|elt1|elt 1|bts elt 1', section: 'BTS1', level: 'BTS1' },
-  { id: 'r4', match: 'bts2|bts 2|elt2|elt 2|bts elt 2', section: 'BTS2', level: 'BTS2' }
+  { id: 's1', match: 'tmelec a|tmelec-a|tmeleca|t melec a|tle melec a|terminale melec a', section: 'TMELEC-A', level: 'TMELEC' },
+  { id: 's2', match: 'tmelec c|tmelec-c|tmelecc|t melec c|tle melec c|terminale melec c', section: 'TMELEC-C', level: 'TMELEC' },
+  { id: 's3', match: '1melec a|1melec-a|1meleca|1 melec a|1re melec a|1ere melec a|premiere melec a', section: '1MELEC-A', level: '1MELEC' },
+  { id: 's4', match: '1melec c|1melec-c|1melecc|1 melec c|1re melec c|1ere melec c|premiere melec c', section: '1MELEC-C', level: '1MELEC' },
+  { id: 's5', match: 'bts 1c|bts1c|bts1 c|bts 1 c|bts elt 1c|bts-1c', section: 'BTS-1C', level: 'BTS1' },
+  { id: 's6', match: 'bts 2c|bts2c|bts2 c|bts 2 c|bts elt 2c|bts-2c', section: 'BTS-2C', level: 'BTS2' }
 ];
 const SUBJ = { maths: /\b(maths?|mathematiques?)\b/, pc: /\b(physique|chimie|sciences|spc|pc)\b/ };
-const SUBJ_L = { maths: 'Mathématiques', pc: 'Physique-chimie' };
+const SUBJ_L = { maths: 'Mathématiques', pc: 'Sciences physiques' };
 const EVAL_RX = /\b(ccf|evaluation|examen|bac blanc|controle|ds)\b/;
-function planning() { return S.planning ||= { events: [], rules: DEFAULT_RULES.map(r => ({ ...r })), imports: [], reserve: 10, units: {} }; }
+function planning() {
+  const P = S.planning ||= { events: [], rules: DEFAULT_RULES.map(r => ({ ...r })), imports: [], reserve: 10, units: {} };
+  if (P.rules.some(r => /^r[1-4]$/.test(r.id) && !r.section.includes('-'))) P.rules = [...DEFAULT_RULES.map(r => ({ ...r })), ...P.rules.filter(r => !/^r[1-4]$/.test(r.id))]; // migration V3 → V4
+  return P;
+}
 const hash = s => { let h = 5381; for (const c of s) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
 const two = n => String(n).padStart(2, '0');
 const nowLocal = () => { const d = new Date(); return TODAY() + 'T' + two(d.getHours()) + ':' + two(d.getMinutes()); };
@@ -459,6 +469,8 @@ function parseCSV(text) {
   return rows.map(r => ({ start: dt(r[cD], r[cS]), end: cE >= 0 ? dt(r[cD], r[cE]) : null, summary: [r[cT], r[cG]].filter(Boolean).join(' - '), location: cL >= 0 ? r[cL] : '' })).filter(e => e.start);
 }
 function classify(e) {
+  if (e.eng) { const g = e.eng, sub = g.matiere === 'maths' ? 'maths' : g.matiere === 'sciences-physiques' ? 'pc' : '';
+    return { section: ['cours', 'ccf', 'evaluation'].includes(g.type) ? g.section || '' : '', level: g.niveau || LEVEL_OF[g.section] || '', subject: sub, isEval: g.type === 'ccf' || g.type === 'evaluation', type: g.type }; }
   const P = planning(), t = norm([e.summary, e.desc, e.location].join(' '));
   const r = P.rules.find(r => r.match.split('|').map(k => norm(k).trim()).filter(Boolean).some(k => t.includes(k)));
   return { section: r?.section || '', level: r?.level || '', subject: SUBJ.maths.test(t) ? 'maths' : SUBJ.pc.test(t) ? 'pc' : '', isEval: EVAL_RX.test(t) };
@@ -466,7 +478,7 @@ function classify(e) {
 function importEvents(list, source, origin, quiet) {
   const P = planning(), s0 = snap(), first = !P.events.length;
   const evs = list.filter(e => e.start).map(e => ({ uid: e.uid || 'h' + hash(e.start + '|' + (e.summary || '')), start: e.start, end: e.end && e.end > e.start ? e.end : e.start,
-    summary: (e.summary || '').trim(), location: (e.location || '').trim(), desc: (e.desc || '').slice(0, 300), cancelled: !!e.cancelled, origin }));
+    summary: (e.summary || '').trim(), location: (e.location || '').trim(), desc: (e.desc || '').slice(0, 300), cancelled: !!e.cancelled, origin, eng: e.eng || null }));
   if (!evs.length) return toast('Aucun créneau trouvé dans ce fichier.');
   const min = evs.reduce((a, e) => e.start < a ? e.start : a, '9'), max = evs.reduce((a, e) => e.start > a ? e.start : a, '0');
   const old = new Map(P.events.map(e => [e.uid, e])), seen = new Set(); let added = 0, moved = 0, removed = 0;
@@ -511,6 +523,8 @@ async function syncFolder(dir, interactive) {
     perm = await dir.requestPermission({ mode: 'read' }); if (perm !== 'granted') return toast('Accès au dossier refusé.');
   }
   syncNeeded = false;
+  const off = await readJSON(dir, 'planning-officiel.json');
+  if (off && /planning-officiel@1/.test(off.schema || '')) return readOfficial(dir, off, interactive);
   const best = await latestPlanningFile(dir); if (!best) return toast('Aucun fichier .ics ou .csv dans « ' + dir.name + ' ».');
   const txt = await (await best.h.getFile()).text(), h = hash(txt), P = planning();
   P.lastSync = new Date().toISOString(); P.dirName = dir.name;
@@ -518,13 +532,77 @@ async function syncFolder(dir, interactive) {
   P.lastHash = h; const ics = /BEGIN:VCALENDAR/.test(txt);
   importEvents(ics ? parseICS(txt) : parseCSV(txt), best.name + ' (synchro)', ics ? 'ics' : 'csv', !interactive);
 }
+async function readJSON(dir, name) { try { return JSON.parse(await (await (await dir.getFileHandle(name)).getFile()).text()); } catch (e) { return null; } }
+async function readOfficial(dir, off, interactive) {
+  const P = planning();
+  P.engine = { etat: await readJSON(dir, 'etat.json') || {}, changements: ((await readJSON(dir, 'changements.json')) || {}).entrees?.slice(0, 40) || [],
+    decisions: ((await readJSON(dir, 'decisions.json')) || {}).a_valider || [], genere: off.genere_le, plage: off.plage, anomalies: off.anomalies_lecture || [], nb: off.nb_evenements };
+  P.lastSync = new Date().toISOString(); P.dirName = dir.name;
+  if (P.lastHash === off.empreinte) { save(interactive ? 'Planning déjà à jour.' : null); return; }
+  P.lastHash = off.empreinte;
+  importEvents(off.evenements.map(x => ({ uid: x.cle, start: x.debut.slice(0, 16), end: x.fin.slice(0, 16), summary: x.intitule, location: x.lieu, cancelled: x.statut === 'annule',
+    eng: { section: x.section, niveau: x.niveau, matiere: x.matiere, type: x.type, reconnaissance: x.reconnaissance, cle_intitule: x.cle_intitule } })), 'source commune NACER OS', 'officiel', !interactive);
+}
+async function syncPro() {
+  const dir = await kv('planDir');
+  if (dir?.requestPermission && (await dir.requestPermission({ mode: 'read' })) !== 'granted') return toast('Accès au dossier refusé.');
+  const before = planning().engine?.etat?.derniere_tentative || '';
+  window.location.assign('nacer-planning:sync'); // lance le moteur sur ce PC (protocole installé par l'assistant, HKCU)
+  toast('Synchronisation lancée…');
+  if (!dir) return;
+  for (let i = 0; i < 12; i++) {
+    await new Promise(r => setTimeout(r, 5000)); await syncFolder(dir, false);
+    const e = planning().engine?.etat || {};
+    if ((e.derniere_tentative || '') !== before) return toast(e.statut === 'ok' ? 'Synchronisation terminée : planning à jour.' : 'Échec : ' + e.message);
+  }
+  toast('Pas de réponse du moteur : utilise le raccourci « Synchroniser le planning » du Bureau, ou lance INSTALLER_PLANNING.cmd.');
+}
+async function writableDir() {
+  const dir = await kv('planDir'); if (!dir) { toast('Lie d\'abord le dossier du planning (onglet Sections).'); return null; }
+  if ((await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') { toast('Écriture refusée par le navigateur.'); return null; }
+  return dir;
+}
+async function writeFile(dir, name, obj) { const fh = await dir.getFileHandle(name, { create: true }), w = await fh.createWritable(); await w.write(JSON.stringify(obj, null, 1)); await w.close(); }
+async function writeCorrections(items) {
+  const dir = await writableDir(); if (!dir) return;
+  const cur = await readJSON(dir, 'corrections.json') || {};
+  await writeFile(dir, 'corrections.json', { ...cur, schema: 'nacer-os/corrections@1', producteur: 'brief-eleve', corrections: { ...(cur.corrections || {}), ...items } });
+  const P = planning(), s0 = snap();
+  for (const e of P.events) { const c = e.eng && items[e.eng.cle_intitule]; if (c) Object.assign(e.eng, c.ignorer ? { section: null, matiere: null, type: 'autre' } : { section: c.section, niveau: LEVEL_OF[c.section], matiere: c.matiere, type: c.type }, { reconnaissance: 'corrigee' }); }
+  if (P.engine) P.engine.decisions = P.engine.decisions.filter(d => !items[d.cle_intitule]);
+  save(`${Object.keys(items).length} décision(s) enregistrée(s) : appliquée(s) ici et mémorisée(s) pour le moteur.`, s0);
+}
+function couches() {
+  const meta = { genere_le: new Date().toISOString(), producteur: 'brief-eleve', annee: S.settings.year, identite: 'pseudonymes (Élève-NN) : la correspondance nominative reste dans Brief élève' };
+  const mat = u => u.subject === 'pc' ? 'sciences-physiques' : 'maths', U = units(), now = nowLocal();
+  const pg = U.map(u => ({ u, g: progression(u) }));
+  return {
+    'progression.json': { schema: 'nacer-os/progression@1', ...meta, sections: pg.map(({ u, g }) => ({ section: u.section, matiere: mat(u), referentiel: g.ref?.id || null, reserve_pct: planning().reserve, heures_prevues: +g.total.toFixed(2),
+      domaines: g.rows.map(r => ({ domaine: r.d, heures: +r.h.toFixed(2), du: r.from || null, au: r.to || null, seances: r.sessions.map(e => e.uid), statut: r.status, traite_le: r.done || null })) })) },
+    'seances.json': { schema: 'nacer-os/seances@1', ...meta,
+      sections: planning().events.filter(e => e.status !== 'annule' && e.end <= now && classify(e).section).map(e => ({ cle: e.uid, debut: e.start, fin: e.end, section: classify(e).section, matiere: classify(e).subject === 'pc' ? 'sciences-physiques' : classify(e).subject || null, statut: 'effectuee_selon_planning', transcriptions: [], supports: [] })),
+      cours_particuliers: S.students.flatMap(st => st.sessions.map(x => ({ eleve: st.alias, date: x.date, duree_min: x.dur, domaines: (x.domains || []).map(d => d.d), transcriptions: [], supports: [] }))) },
+    'competences.json': { schema: 'nacer-os/competences@1', ...meta, eleves: S.students.map(st => ({ eleve: st.alias, niveau: st.level, domaines: allDomains(st).map(x => ({ referentiel: x.ref.id, domaine: x.d, etat: effState(x.rec), confiance: x.rec.conf || null, maj: x.rec.last || null })) })),
+      sections: pg.map(({ u, g }) => ({ section: u.section, matiere: mat(u), domaines_traites: g.rows.filter(r => r.status === 'fait').map(r => r.d) })) },
+    'preuves.json': { schema: 'nacer-os/preuves@1', ...meta, preuves: S.students.flatMap(st => allDomains(st).flatMap(x => (x.rec.hist || []).map(h => ({ eleve: st.alias, referentiel: x.ref.id, domaine: x.d, date: h.d, score: h.s, sur: h.m, nature: 'mini-test / ticket de sortie' })))) },
+    'ecarts.json': { schema: 'nacer-os/ecarts@1', ...meta,
+      sections: pg.flatMap(({ u, g }) => g.rows.filter(r => r.status === 'retard').map(r => ({ section: u.section, matiere: mat(u), domaine: r.d, heures: +r.h.toFixed(2), prevu_au: r.to, proposition: 'Replanifier sur la réserve ou fusionner avec le domaine suivant ; vérifier les prérequis.' }))),
+      eleves: S.students.flatMap(st => priorities(st).filter(x => ['revoir', 'verifier'].includes(x.es)).slice(0, 3).map(x => ({ eleve: st.alias, domaine: x.d, motifs: x.why, proposition: GUIDE[x.es], prerequis_a_tester: prereqsFor(x.d) }))) }
+  };
+}
+async function publishCouches() {
+  const dir = await writableDir(); if (!dir) return;
+  const sub = await dir.getDirectoryHandle('couches', { create: true }), C = couches();
+  for (const [n, o] of Object.entries(C)) await writeFile(sub, n, o);
+  S.settings.lastPublish = new Date().toISOString(); save(`Source commune mise à jour : ${Object.keys(C).length} fichiers dans « couches ».`);
+}
 async function linkFolder() { const d = await window.showDirectoryPicker({ id: 'brief-planning', mode: 'read' }); await kv('planDir', d); planning().lastHash = null; await syncFolder(d, true); }
 async function unlinkFolder() { await kv('planDir', null); const P = planning(); delete P.dirName; delete P.lastSync; delete P.lastHash; syncNeeded = false; save('Dossier délié (le planning importé est conservé).'); }
 function syncBox() {
   const P = planning();
   if (!FS_OK) return `<p class="small mute" style="margin-top:8px">🔄 Synchronisation automatique : disponible dans Chrome ou Edge. Ici, utilise l'import manuel.</p>`;
   return `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><b>🔄 Synchronisation automatique</b>
-  <p class="small mute">Le script <code>scripts/planning-sync</code> dépose chaque jour le planning dans un dossier de ton PC ; l'application relit ce dossier à chaque ouverture.</p>
+  <p class="small mute">Le moteur NACER OS (installé par <code>INSTALLER_PLANNING.cmd</code>) dépose chaque jour le planning dans <code>Documents\NACER_OS\planning</code> ; l'application relit ce dossier à chaque ouverture.</p>
   ${P.dirName ? `<p class="small">Dossier lié : <b>${esc(P.dirName)}</b>${P.lastSync ? ' · dernière lecture ' + new Date(P.lastSync).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</p>
   <div class="row"><button class="sm ${syncNeeded ? 'warn' : ''}" data-a="syncnow">${syncNeeded ? 'Autoriser et synchroniser' : 'Synchroniser maintenant'}</button><button class="sm ghost" data-a="unlinkdir">Délier</button></div>`
   : `<button class="sm pri" data-a="linkdir">Lier le dossier du planning…</button>`}</div>`;
@@ -554,7 +632,7 @@ function progression(u) {
   const doneH = rows.filter(p => p.status === 'fait').reduce((a, p) => a + p.h, 0), lateH = rows.filter(p => p.status === 'retard').reduce((a, p) => a + p.h, 0);
   return { ref, total, budget, pastH, doneH, lateH, rows, evals: u.events.filter(e => e.isEval), cfg };
 }
-function topicMap() { const m = {}; for (const u of units()) { const pg = progression(u); pg.rows.forEach(r => r.sessions.forEach(e => m[e.uid] = { u, d: r.d })); pg.evals.forEach(e => m[e.uid] = { u, d: '🎓 ' + e.summary }); } return m; }
+function topicMap() { const m = {}; for (const u of units()) { const pg = progression(u); if (pg.ref) pg.rows.forEach(r => r.sessions.forEach(e => m[e.uid] = { u, d: r.d })); pg.evals.forEach(e => m[e.uid] = { u, d: '🎓 ' + e.summary }); } return m; }
 const PST = { fait: ['g', 'traité'], retard: ['r', 'en retard'], encours: ['b', 'en cours'], avenir: ['', 'à venir'], vide: ['o', 'sans créneau'], reserve: ['', 'réserve'] };
 function progCSV(u) { const pg = progression(u); return '﻿' + [['domaine', 'debut', 'fin', 'heures', 'seances', 'statut'], ...pg.rows.map(r => [r.d, (r.from || '').replace('T', ' '), (r.to || '').replace('T', ' '), r.h.toFixed(1), r.sessions.length, PST[r.status][1]])].map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(';')).join('\n'); }
 function progMd(u) {
@@ -579,8 +657,8 @@ function regAlert() {
 }
 function vToday() {
   const tday = planning().events.filter(e => e.start.slice(0, 10) === TODAY() && e.status !== 'annule'), tm = tday.length ? topicMap() : {};
-  const coursDuJour = tday.length ? `<div class="card"><h2>🏫 Mes cours aujourd'hui</h2><ul class="list">${tday.map(e => { const x = tm[e.uid]; return `<li><b class="h" style="min-width:96px">${e.start.slice(11)}–${e.end.slice(11)}</b><span class="grow">${x ? `<b>${esc(x.u.section)} · ${SUBJ_L[x.u.subject]}</b><br><span class="small">→ ${esc(x.d)}</span>` : esc(e.summary)}</span><span class="small mute">${esc(e.location)}</span></li>`; }).join('')}</ul></div>` : '';
-  if (!S.students.length) return coursDuJour + `<div class="card"><h2>Démarrer en 10 secondes</h2><p>Tape dans la barre du haut : <b>Lucas, première, spé maths</b>, puis Entrée.</p>
+  const coursDuJour = tday.length ? `<div class="card"><h2>🏫 Mes cours aujourd'hui</h2><ul class="list">${tday.map(e => { const x = tm[e.uid]; return `<li><b class="h" style="min-width:96px">${e.start.slice(11)}–${e.end.slice(11)}</b><span class="grow">${x ? `<b>${esc(secL(x.u.section))} · ${SUBJ_L[x.u.subject]}</b><br><span class="small">→ ${esc(x.d)}</span>` : esc(e.summary)}</span><span class="small mute">${esc(e.location)}</span></li>`; }).join('')}</ul></div>` : '';
+  if (!S.students.length) return planningCard() + coursDuJour + `<div class="card"><h2>Démarrer en 10 secondes</h2><p>Tape dans la barre du haut : <b>Lucas, première, spé maths</b>, puis Entrée.</p>
   <p class="small mute">Ensuite, sur la même ligne, ajoute ce que tu veux, séparé par des virgules : <code>blocage : dérivée</code> · <code>devoir : ex 12 p 54 pour vendredi</code> · <code>DS dérivation le 12/12</code> · <code>2/3 suites</code> · <code>séance 1h30 payée</code> · <code>chapitre : produit scalaire</code> · <code>confiance 4 suites</code></p>
   <button class="pri" data-a="demo">Charger un élève de démonstration</button></div>${regAlert()}`;
   const items = [];
@@ -598,7 +676,7 @@ function vToday() {
   const month = TODAY().slice(0, 7), ses = S.students.flatMap(st => st.sessions.map(s => ({ ...s, st })));
   const mh = ses.filter(s => s.date.startsWith(month)).reduce((a, s) => a + s.dur, 0), unpaid = ses.filter(s => !s.paid);
   const due = unpaid.reduce((a, s) => a + s.dur / 60 * (s.rate || 0), 0);
-  return `${regAlert()}${coursDuJour}
+  return `${regAlert()}${planningCard()}${coursDuJour}
   ${agenda.length ? `<div class="card"><h2>📆 Séances des 7 prochains jours</h2><ul class="list">${agenda.map(st => `<li class="${days(st.next.date) === 0 ? '' : ''}"><span class="chip ${days(st.next.date) === 0 ? 'o' : 'b'}">${days(st.next.date) === 0 ? 'aujourd\'hui' : fmtD(st.next.date)}</span><b>${esc(st.next.time || '—')}</b><span class="grow">${esc(disp(st))} <span class="small mute">${esc(profil(st))}</span></span><button class="sm pri" data-open="${st.id}">Plan</button></li>`).join('')}</ul></div>` : ''}
   <div class="grid"><div class="stat"><b>${S.students.length}</b>élèves</div><div class="stat"><b>${(mh / 60).toFixed(1).replace('.', ',')} h</b>ce mois</div>
   <div class="stat"><b>${S.students.reduce((a, s) => a + s.blocages.filter(b => !b.done).length, 0)}</b>blocages ouverts</div><div class="stat"><b>${due.toFixed(0)} €</b>non réglé (${unpaid.length} séance${unpaid.length > 1 ? 's' : ''})</div></div>
@@ -700,12 +778,45 @@ function vRegistry() {
       <a class="small" href="${r.url}" target="_blank" rel="noopener">texte / page officielle ↗</a>${r.url2 ? ` · <a class="small" href="${r.url2}" target="_blank" rel="noopener">Éduscol ↗</a>` : ''}</li>`).join('')}</ul></div>`; }).join('')}
   <div class="card"><h2>Règles d'association</h2><ul class="small"><li>Première générale : maths de l'enseignement scientifique toujours associées ; spécialité maths si « spé maths ».</li><li>Spécialités SVT / physique-chimie : proposées « à confirmer », jamais supposées.</li><li>Domaines « indicatifs » : repères de travail à aligner sur le texte officiel ; « banque » : thèmes de la banque MELEC du dépôt.</li><li>Sources : <a href="${REG.SOURCES.calendrier}" target="_blank" rel="noopener">calendrier Éduscol</a> · <a href="${REG.SOURCES.mathsGT}" target="_blank" rel="noopener">maths voie GT</a>.</li></ul></div>`;
 }
+function planningCard() {
+  const P = planning(), E = P.engine, now = nowLocal();
+  if (!P.events.length && !E) return FS_OK ? `<div class="card"><h2>📡 Planning</h2><p class="small">Pas encore de planning. Lance <b>INSTALLER_PLANNING.cmd</b> sur ton PC, puis lie le dossier dans l'onglet Sections.</p></div>` : '';
+  const et = E?.etat || {}, U = units(), tm = topicMap();
+  const next = P.events.filter(e => e.start >= now && e.status !== 'annule' && !['reunion', 'autre'].includes(e.eng?.type)).slice(0, 5);
+  const ch = E ? E.changements.slice(0, 5).map(c => ({ t: c.type, d: c.debut.slice(0, 16), s: c.intitule, av: c.avant })) : P.events.filter(e => ['nouveau', 'deplace', 'annule'].includes(e.status)).slice(0, 5).map(e => ({ t: { nouveau: 'ajoute', deplace: 'deplace', annule: 'disparu' }[e.status], d: e.start, s: e.summary, av: e.prev }));
+  const last = et.derniere_reussite ? new Date(et.derniere_reussite) : P.lastSync ? new Date(P.lastSync) : null;
+  const stale = last && (Date.now() - last) / 36e5 > 36;
+  const anomalies = [];
+  if (et.statut === 'erreur') anomalies.push(`❌ ${et.message} → ${et.action}`);
+  if (stale) anomalies.push(`⏱ Dernière synchro réussie il y a ${Math.round((Date.now() - last) / 864e5)} jour(s) : PC éteint, tâche désactivée ou réseau filtré ?`);
+  if (E?.decisions?.length) anomalies.push(`⚖ ${E.decisions.length} intitulé(s) à valider (onglet Sections).`);
+  if (E?.anomalies?.length) anomalies.push(`ℹ ${E.anomalies.length} remarque(s) de lecture du calendrier (récurrence non gérée, fuseau…).`);
+  const wk = (() => { const d = new Date(), m = new Date(d); m.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const s = iso(m), e = new Date(m); e.setDate(m.getDate() + 7); return [s, iso(e)]; })();
+  const lbl = { ajoute: ['b', 'nouveau'], deplace: ['o', 'déplacé'], annule: ['r', 'annulé'], disparu: ['r', 'disparu'], modifie: ['', 'modifié'] };
+  return `<div class="card"><h2>📡 Planning<span class="r noprint"><button class="sm pri" data-a="syncpro">Synchroniser maintenant</button></span></h2>
+  <p class="small">${last ? `Dernière synchro réussie : <b>${last.toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>` : 'Aucune synchro réussie.'}${E ? ` · ${E.nb} créneaux · source commune NACER OS` : ' · import manuel'}</p>
+  ${anomalies.map(a => `<div class="alert">${esc(a)}</div>`).join('')}
+  ${next.length ? `<p style="margin:8px 0 2px"><b>Prochains cours</b></p><ul class="list">${next.map(e => { const c = classify(e), x = tm[e.uid]; return `<li><span class="small" style="min-width:120px">${fmtD(e.start.slice(0, 10))} ${e.start.slice(11)}</span><span class="grow">${c.section ? `<b>${esc(secL(c.section))}</b> · ${SUBJ_L[c.subject] || ''}${c.isEval ? ' · <span class="chip o">évaluation</span>' : ''}${x ? `<br><span class="small mute">→ ${esc(x.d)}</span>` : ''}` : esc(e.summary)}</span></li>`; }).join('')}</ul>` : ''}
+  ${ch.length ? `<p style="margin:8px 0 2px"><b>Modifications récentes</b></p><ul class="list">${ch.map(c => `<li><span class="chip ${lbl[c.t]?.[0] || ''}">${lbl[c.t]?.[1] || c.t}</span><span class="grow small">${esc(c.s)}</span><span class="small">${fmtD(c.d.slice(0, 10))} ${c.d.slice(11, 16)}${c.av && /^\d{4}-/.test(c.av) ? ' (avant ' + fmtD(c.av.slice(0, 10)) + ' ' + c.av.slice(11, 16) + ')' : ''}</span></li>`).join('')}</ul>` : ''}
+  ${U.length ? `<p style="margin:8px 0 2px"><b>Heures prévues / réalisées</b> <span class="small mute">(réalisées = créneaux passés non annulés)</span></p><div class="scroll"><table><tr><th>Section</th><th>Semaine</th><th>Année</th></tr>${U.map(u => { const ev = u.events, sum = L => L.reduce((a, e) => a + hrs(e), 0), w = ev.filter(e => e.start >= wk[0] && e.start < wk[1]);
+    return `<tr><td>${esc(secL(u.section))} · ${SUBJ_L[u.subject]}</td><td>${fh(sum(w.filter(e => e.end <= now)))} / ${fh(sum(w))}</td><td>${fh(sum(ev.filter(e => e.end <= now)))} / ${fh(sum(ev))}</td></tr>`; }).join('')}</table></div>` : ''}</div>`;
+}
+function decisionsCard() {
+  const D = planning().engine?.decisions || []; if (!D.length) return '';
+  const opt = (L, v, none) => `<option value="">${none}</option>` + L.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
+  return `<div class="card" id="decisions"><h2>⚖ À valider (${D.length})</h2><p class="small mute">Le moteur n'invente aucun rattachement : ces intitulés sont ambigus. Une décision par intitulé, mémorisée pour toutes les semaines.</p>
+  ${D.map((d, i) => { const cs = d.candidats?.section || [], others = Object.keys(SECTION_L).filter(k => !cs.includes(k));
+    return `<div class="dom" data-dec="${esc(d.cle_intitule)}" style="grid-template-columns:1fr"><div><b>${esc(d.exemple)}</b> <span class="small mute">${d.occurrences} créneaux · ${fh(d.heures)}</span></div>
+    <div class="row"><select data-f="section"><option value="">section ?</option>${cs.length ? `<optgroup label="Proposées">${cs.map(k => `<option value="${k}" ${k === d.proposition?.section ? 'selected' : ''}>${esc(secL(k))}</option>`).join('')}</optgroup>` : ''}<optgroup label="Autres">${others.map(k => `<option value="${k}">${esc(secL(k))}</option>`).join('')}</optgroup><option value="__ignorer">Pas un de mes cours</option></select>
+    <select data-f="matiere">${opt([['maths', 'Mathématiques'], ['sciences-physiques', 'Sciences physiques']], d.proposition?.matiere || (d.candidats?.matiere?.length === 1 ? d.candidats.matiere[0] : ''), 'matière ?')}</select>
+    <select data-f="type">${['cours', 'ccf', 'evaluation', 'reunion', 'autre'].map(t => `<option ${t === d.type ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>`; }).join('')}
+  <div class="row" style="margin-top:8px"><button class="pri" data-a="savedec">Enregistrer mes décisions</button><span class="small mute">Seules les lignes complètes sont enregistrées.</span></div></div>`;
+}
 function vSections() {
   const P = planning(), U = units(), last = P.imports[0];
   const unmatched = {}; P.events.filter(e => e.status !== 'annule').forEach(e => { const c = classify(e); if (!c.section || !c.subject) { const k = e.summary || '(sans titre)'; unmatched[k] = (unmatched[k] || 0) + 1; } });
   const changes = P.events.filter(e => ['nouveau', 'deplace', 'annule'].includes(e.status) && e.start >= TODAY()).slice(0, 12);
-  const lv = ['TMELEC', '1MELEC', 'BTS1', 'BTS2', '2de', '1re', 'Tle'];
-  return `<div class="card"><h2>📥 Importer mon planning <span class="chip g">lecture seule · local</span></h2>
+  return `${decisionsCard()}<div class="card"><h2>📥 Importer mon planning <span class="chip g">lecture seule · local</span></h2>
   <p class="small">Dans NetYpareo, exporte ton planning (format <b>iCal / .ics</b> si le portail le propose, sinon un tableau <b>CSV</b>), puis choisis le fichier ici. L'application ne se connecte à aucun serveur et ne conserve aucun identifiant : le fichier est lu dans ce navigateur, rien n'est envoyé.</p>
   <div class="row"><button class="pri" data-a="icsimp">Choisir un fichier .ics ou .csv…</button><input type="file" id="icsFile" accept=".ics,.ical,.csv,.txt,text/calendar,text/csv" class="hidden">
   ${P.events.length ? `<button class="ghost sm" data-a="icsclear" style="color:var(--red)">Effacer le planning</button>` : ''}</div>
@@ -713,12 +824,12 @@ function vSections() {
   ${last ? `<p class="small mute" style="margin-top:8px">Dernier import : ${fmtD(last.date)} · ${esc(last.source)} · ${last.count} créneaux du ${fmtD(last.range[0])} au ${fmtD(last.range[1])}${P.imports.length > 1 ? ` · ${last.added} nouveau(x), ${last.moved} déplacé(s), ${last.removed} disparu(s)` : ''}.</p>` : ''}
   ${changes.length ? `<p style="margin:8px 0 4px"><b>Changements à venir détectés</b></p><ul class="list">${changes.map(e => `<li><span class="chip ${e.status === 'annule' ? 'r' : e.status === 'deplace' ? 'o' : 'b'}">${{ annule: 'disparu', deplace: 'déplacé', nouveau: 'nouveau' }[e.status]}</span><span class="grow small">${esc(e.summary)}</span><span class="small">${fmtD(e.start.slice(0, 10))} ${e.start.slice(11)}${e.prev ? ' (avant : ' + fmtD(e.prev.slice(0, 10)) + ' ' + e.prev.slice(11) + ')' : ''}</span></li>`).join('')}</ul>` : ''}</div>
   ${P.events.length ? `<div class="card"><h2>🔤 Reconnaissance des sections</h2><p class="small mute">Un créneau est rattaché à la première règle dont un mot-clé apparaît dans son intitulé (mots-clés séparés par |). La matière est reconnue par « maths » / « physique, chimie, sciences ».</p>
-  <ul class="list">${P.rules.map(r => `<li><code class="grow">${esc(r.match)}</code><span class="chip b">${esc(r.section)}</span><span class="small mute">${esc(r.level)}</span><button class="sm ghost" data-delrule="${r.id}">✕</button></li>`).join('')}</ul>
-  <div class="row" style="margin-top:8px"><input id="rMatch" placeholder="mots-clés (ex. TMELEC2|T MELEC 2)" style="flex:2;min-width:160px"><input id="rSection" placeholder="section (ex. TMELEC2)" style="flex:1;min-width:110px"><select id="rLevel">${lv.map(l => `<option>${l}</option>`).join('')}</select><button class="sm pri" data-a="addrule">Ajouter</button></div>
+  <ul class="list">${P.rules.map(r => `<li><code class="grow">${esc(r.match)}</code><span class="chip b">${esc(secL(r.section))}</span><span class="small mute">${esc(r.level)}</span><button class="sm ghost" data-delrule="${r.id}">✕</button></li>`).join('')}</ul>
+  <div class="row" style="margin-top:8px"><input id="rMatch" placeholder="mots-clés (ex. TMELEC2|T MELEC 2)" style="flex:2;min-width:160px"><select id="rSection">${Object.entries(SECTION_L).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="sm pri" data-a="addrule">Ajouter</button></div>
   ${Object.keys(unmatched).length ? `<p style="margin:10px 0 4px"><b>Créneaux non reconnus</b> <span class="small mute">(clic = copier l'intitulé dans les mots-clés)</span></p><ul class="list">${Object.entries(unmatched).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, n]) => `<li><span class="grow small">${esc(k)}</span><span class="chip">${n}×</span><button class="sm" data-usesum="${esc(k)}">Utiliser</button></li>`).join('')}</ul>` : '<p class="small mute" style="margin-top:8px">Tous les créneaux sont reconnus.</p>'}
   <div class="row small" style="margin-top:8px">Réserve (révisions, remédiation, rattrapage) : <input type="number" min="0" max="50" data-a="reserve" value="${P.reserve}" style="width:64px"> % des heures</div></div>` : ''}
   ${U.map(u => { const pg = progression(u), tp = pg.total ? pg.pastH / pg.total : 0, dp = pg.budget ? pg.doneH / pg.budget : 0, gap = dp - tp;
-    return `<div class="card"><h2>${esc(u.section)} · ${SUBJ_L[u.subject]}<span class="r noprint"><button class="sm" data-pcsv="${esc(u.key)}">CSV</button><button class="sm" data-pmd="${esc(u.key)}">→ Obsidian</button></span></h2>
+    return `<div class="card"><h2>${esc(secL(u.section))} · ${SUBJ_L[u.subject]}<span class="r noprint"><button class="sm" data-pcsv="${esc(u.key)}">CSV</button><button class="sm" data-pmd="${esc(u.key)}">→ Obsidian</button></span></h2>
     <p class="small mute">${pg.ref ? esc(pg.ref.label) + ' — domaines ' + pg.ref.domainsStatus : 'Aucun référentiel du registre pour ce niveau : suivi des heures uniquement.'}</p>
     <div class="grid"><div class="stat"><b>${fh(pg.total)}</b>planifiées (${u.events.length} créneaux)</div><div class="stat"><b>${Math.round(tp * 100)} %</b>du temps écoulé</div><div class="stat"><b>${Math.round(dp * 100)} %</b>du programme traité</div><div class="stat"><b style="color:${pg.lateH > 0 ? 'var(--red)' : 'var(--green)'}">${fh(pg.lateH)}</b>de retard</div></div>
     ${pg.ref ? `<div class="bar" title="temps écoulé"><i style="width:${tp * 100}%;background:var(--blue)"></i></div><div class="bar" title="programme traité"><i style="width:${dp * 100}%;background:var(--green)"></i></div>
@@ -733,7 +844,7 @@ function vSections() {
 function vData() {
   const bytes = new Blob([JSON.stringify(S)]).size;
   return `<div class="card"><h2>Sauvegarde</h2><p class="small mute">Données dans ce navigateur uniquement (${(bytes / 1024).toFixed(1)} Ko). Exporte régulièrement : un nettoyage du navigateur efface tout. Dernier export : <b>${S.settings.lastExport ? fmtD(S.settings.lastExport) : 'jamais'}</b>.</p>
-  <div class="row"><button class="pri" data-a="export">Exporter JSON complet</button><button data-a="safe">Exporter SAFE (pseudonymes)</button><button data-a="mdall">Exporter tout pour Obsidian (.md)</button><button data-a="csv">Séances du mois (CSV)</button>
+  <div class="row"><button class="pri" data-a="export">Exporter JSON complet</button><button data-a="safe">Exporter SAFE (pseudonymes)</button><button data-a="mdall">Exporter tout pour Obsidian (.md)</button><button data-a="csv">Séances du mois (CSV)</button>${FS_OK ? '<button data-a="publish">Publier vers la source commune NACER OS</button>' : ''}
   <label class="row"><button data-a="imp">Importer JSON…</button><input type="file" id="impFile" accept=".json,application/json" class="hidden"></label></div></div>
   <div class="card"><h2>Réglages</h2><div class="row"><label>Tarif horaire par défaut <input type="number" min="0" data-a="rate" value="${S.settings.rate}" style="width:80px"> €</label>
   <label><input type="checkbox" data-a="pseudo" ${S.settings.pseudo ? 'checked' : ''}> Afficher les pseudonymes (vidéoprojection, captures)</label>
@@ -788,9 +899,19 @@ function bind(m) {
     const fsErr = er => { if (er && er.name !== 'AbortError') toast('Synchronisation impossible : ' + er.message); };
     if (a === 'linkdir') { linkFolder().catch(fsErr); return; }
     if (a === 'syncnow') { syncFolder(null, true).catch(fsErr); return; }
+    if (a === 'syncpro') { syncPro().catch(fsErr); return; }
+    if (a === 'publish') { publishCouches().catch(fsErr); return; }
+    if (a === 'savedec') {
+      const items = {};
+      document.querySelectorAll('[data-dec]').forEach(row => { const f = n => row.querySelector(`[data-f=${n}]`).value, sec = f('section');
+        if (sec === '__ignorer') items[row.dataset.dec] = { ignorer: true };
+        else if (sec && (f('matiere') || ['reunion', 'autre'].includes(f('type')))) items[row.dataset.dec] = { section: sec, matiere: f('matiere') || null, type: f('type') }; });
+      if (!Object.keys(items).length) return toast('Aucune ligne complète (section et matière).');
+      writeCorrections(items).catch(fsErr); return;
+    }
     if (a === 'unlinkdir') { unlinkFolder().catch(fsErr); return; }
     if (a === 'icsclear') { if (confirm('Effacer le planning importé, les règles et le suivi des sections ?')) { const s0 = snap(); delete S.planning; save('Planning effacé.', s0); } return; }
-    if (a === 'addrule') { const m = document.getElementById('rMatch').value.trim(), sec = document.getElementById('rSection').value.trim(); if (!m || !sec) return toast('Mots-clés et section obligatoires.'); const s0 = snap(); planning().rules.unshift({ id: uid(), match: m, section: sec, level: document.getElementById('rLevel').value }); return save('Règle ajoutée.', s0); }
+    if (a === 'addrule') { const m = document.getElementById('rMatch').value.trim(), sec = document.getElementById('rSection').value; if (!m || !sec) return toast('Mots-clés et section obligatoires.'); const s0 = snap(); planning().rules.unshift({ id: uid(), match: m, section: sec, level: LEVEL_OF[sec] }); return save('Règle ajoutée.', s0); }
     if (d.delrule) { const s0 = snap(); const P = planning(); P.rules = P.rules.filter(r => r.id !== d.delrule); return save('Règle supprimée.', s0); }
     if (d.usesum) { const i = document.getElementById('rMatch'); i.value = norm(d.usesum).replace(/\s+/g, ' ').trim(); i.focus(); return; }
     if (d.pcsv) { const u = units().find(x => x.key === d.pcsv); return download(`Progression_${u.section}_${u.subject}_${TODAY()}.csv`, progCSV(u), 'text/csv'); }

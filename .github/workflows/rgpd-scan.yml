@@ -11,3 +11,5 @@ jobs:
       - run: python scripts/safe_push.py
       - name: Registre des référentiels (tests déterministes)
         run: node scripts/check-registry.mjs
+      - name: Moteur planning NACER OS (tests, données synthétiques)
+        run: python -m unittest discover -s scripts/nacer-planning/tests

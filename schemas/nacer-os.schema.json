@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nacer-os.schema.json",
+  "title": "Source commune NACER OS — schémas v1",
+  "description": "Un $defs par fichier. Les lecteurs ignorent les champs inconnus (évolution compatible). Voir docs/SOURCE-COMMUNE.md.",
+  "$defs": {
+    "dateParis": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(\\+0[12]:00)?$" },
+    "section": { "enum": ["BTS-1C", "BTS-2C", "1MELEC-A", "1MELEC-C", "TMELEC-A", "TMELEC-C", null] },
+    "matiere": { "enum": ["maths", "sciences-physiques", null] },
+    "type": { "enum": ["cours", "ccf", "evaluation", "reunion", "autre"] },
+    "meta": {
+      "type": "object",
+      "required": ["schema", "genere_le"],
+      "properties": { "schema": { "type": "string", "pattern": "^nacer-os/[a-z-]+@\\d+$" }, "genere_le": { "type": "string" }, "producteur": { "type": "string" } }
+    },
+    "planning-officiel": {
+      "allOf": [{ "$ref": "#/$defs/meta" }],
+      "required": ["schema", "genere_le", "source", "empreinte", "plage", "evenements"],
+      "properties": {
+        "schema": { "const": "nacer-os/planning-officiel@1" },
+        "source": { "enum": ["ical", "csv"] },
+        "evenements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["cle", "debut", "fin", "duree_h", "intitule", "statut", "section", "matiere", "type", "reconnaissance", "cle_intitule"],
+            "properties": {
+              "cle": { "type": "string" }, "debut": { "$ref": "#/$defs/dateParis" }, "fin": { "$ref": "#/$defs/dateParis" },
+              "duree_h": { "type": "number", "minimum": 0 }, "intitule": { "type": "string" }, "lieu": { "type": "string" },
+              "statut": { "enum": ["prevu", "annule"] }, "section": { "$ref": "#/$defs/section" }, "matiere": { "$ref": "#/$defs/matiere" },
+              "type": { "$ref": "#/$defs/type" }, "reconnaissance": { "enum": ["sure", "corrigee", "ambigue", "inconnue"] },
+              "cle_intitule": { "type": "string" }, "candidats": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
+    "etat": {
+      "type": "object", "required": ["schema"],
+      "properties": { "schema": { "const": "nacer-os/etat@1" }, "statut": { "enum": ["ok", "erreur"] }, "code": { "type": ["string", "null"] },
+        "message": { "type": ["string", "null"] }, "action": { "type": ["string", "null"] }, "derniere_reussite": { "type": "string" }, "derniere_tentative": { "type": "string" } }
+    },
+    "changements": {
+      "type": "object", "required": ["schema", "entrees"],
+      "properties": { "schema": { "const": "nacer-os/changements@1" },
+        "entrees": { "type": "array", "items": { "type": "object", "required": ["type", "cle", "debut", "intitule", "detecte_le"],
+          "properties": { "type": { "enum": ["ajoute", "deplace", "annule", "disparu", "modifie"] }, "avant": { "type": "string" } } } } }
+    },
+    "decisions": {
+      "type": "object", "required": ["schema", "a_valider"],
+      "properties": { "schema": { "const": "nacer-os/decisions@1" },
+        "a_valider": { "type": "array", "items": { "type": "object", "required": ["cle_intitule", "exemple", "occurrences", "candidats"] } } }
+    },
+    "corrections": {
+      "type": "object", "required": ["corrections"],
+      "properties": { "corrections": { "type": "object", "additionalProperties": {
+        "type": "object", "properties": { "section": { "$ref": "#/$defs/section" }, "matiere": { "$ref": "#/$defs/matiere" }, "type": { "$ref": "#/$defs/type" }, "ignorer": { "type": "boolean" } } } } }
+    },
+    "progression": { "allOf": [{ "$ref": "#/$defs/meta" }], "required": ["sections"], "properties": { "schema": { "const": "nacer-os/progression@1" },
+      "sections": { "type": "array", "items": { "type": "object", "required": ["section", "matiere", "heures_prevues", "domaines"],
+        "properties": { "domaines": { "type": "array", "items": { "type": "object", "required": ["domaine", "heures", "statut", "seances"] } } } } } } },
+    "seances": { "allOf": [{ "$ref": "#/$defs/meta" }], "required": ["sections", "cours_particuliers"], "properties": { "schema": { "const": "nacer-os/seances@1" },
+      "sections": { "type": "array", "items": { "type": "object", "required": ["cle", "debut", "fin", "section", "statut", "transcriptions", "supports"] } },
+      "cours_particuliers": { "type": "array", "items": { "type": "object", "required": ["eleve", "date", "duree_min", "domaines"] } } } },
+    "competences": { "allOf": [{ "$ref": "#/$defs/meta" }], "required": ["eleves"], "properties": { "schema": { "const": "nacer-os/competences@1" } } },
+    "preuves": { "allOf": [{ "$ref": "#/$defs/meta" }], "required": ["preuves"], "properties": { "schema": { "const": "nacer-os/preuves@1" },
+      "preuves": { "type": "array", "items": { "type": "object", "required": ["eleve", "referentiel", "domaine", "date", "score", "sur"] } } } },
+    "ecarts": { "allOf": [{ "$ref": "#/$defs/meta" }], "required": ["sections", "eleves"], "properties": { "schema": { "const": "nacer-os/ecarts@1" } } },
+    "rapprochements": { "allOf": [{ "$ref": "#/$defs/meta" }], "required": ["elements"], "properties": { "schema": { "const": "nacer-os/rapprochements@1" },
+      "elements": { "type": "array", "items": { "type": "object", "required": ["fichier", "racine", "empreinte", "confiance", "seances"],
+        "properties": { "confiance": { "enum": ["probable", "ambigu", "aucun", "valide"] } } } } } }
+  }
+}

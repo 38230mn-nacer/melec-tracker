@@ -8,6 +8,7 @@ patterns={
  'email':re.compile(r'[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}',re.I),
  'phone_fr':re.compile(r'(?<!\d)(?:\+33|0)[1-9](?:[ .-]?\d{2}){4}(?!\d)'),
  'ine':re.compile(r'\b\d{9}[A-Z]{2}\b',re.I),
+ 'ical_link':re.compile(r'/ical/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}',re.I),
  'dob':re.compile(r'\b(?:0?[1-9]|[12]\d|3[01])[\/. -](?:0?[1-9]|1[0-2])[\/. -](?:19|20)\d{2}\b')
 }
 allow_emails={'example@example.fr','contact@example.fr'}
