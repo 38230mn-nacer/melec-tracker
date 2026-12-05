@@ -30,3 +30,7 @@ La chaîne V4.7.8 validée est conservée pour le sujet/corrigé Word avec équa
 - `docs/STANDARD-DOCUMENT-AUGMENTE.md` : standard de conception papier + QR (familles, quotas, règle de parité papier, specs d'impression) ;
 - `qr-registry.json` : registre des adresses permanentes — un slug imprimé n'est jamais supprimé ni réattribué ;
 - `v/index.html` : résolveur `/v/?r=<slug>` (redirection, aide graduée en 3 paliers, page « en préparation »), sans aucune collecte de données.
+
+## Avatar Live (tuteur numérique vocal)
+- `avatar-live.html` : tuteur vocal de M. Nacer — moteur pédagogique exact hors ligne (10 notions × 3 niveaux), coupure de parole, mémoire de progression locale, mode IA et lecture d'exercices par caméra optionnels ;
+- `docs/AVATAR-LIVE.md` : guide, protocole de test, feuille de route.
