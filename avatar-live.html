@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maths au Cube — Avatar Live</title>
+<meta name="description" content="Tuteur numérique vocal de M. Nacer : maths et sciences MELEC, méthode JE VOIS / JE PENSE / JE FAIS / JE VÉRIFIE, mémoire de progression locale.">
+<meta name="theme-color" content="#14231F">
+<link rel="icon" href="./icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<style>
+:root{
+  --bg:#F5F8F5;--panel:#fff;--sunken:#EEF3EF;--border:#D8E3DC;--ink:#14231F;--soft:#4E6059;--mute:#7D948C;
+  --blue:#1D63C9;--blue-soft:#E3EDFB;--orange:#CC6A12;--orange-soft:#F8E9D9;--green:#1E8E5A;--green-soft:#DEF3E8;
+  --red:#C4432E;--red-soft:#FBE3DE;--r:18px;--shadow:0 1px 2px rgba(20,35,31,.06),0 8px 24px -12px rgba(20,35,31,.2);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0F1713;--panel:#17211C;--sunken:#131C17;--border:#2B3A32;--ink:#EAF2EC;--soft:#AFC2B8;--mute:#7E9088;
+  --blue:#6FA8F5;--blue-soft:#1C2C40;--orange:#F0994A;--orange-soft:#3A2A17;--green:#4CC38A;--green-soft:#173326;--red:#F07A65;--red-soft:#3A1E19;}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--border);background:var(--panel);position:sticky;top:0;z-index:5}
+.logo{display:grid;grid-template-columns:repeat(2,9px);gap:2px}.logo i{width:9px;height:9px;border-radius:2px}
+.logo i:nth-child(1){background:var(--green)}.logo i:nth-child(2){background:var(--blue)}.logo i:nth-child(3){background:var(--orange)}.logo i:nth-child(4){background:var(--blue)}
+h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.01em}h1 small{color:var(--mute);font-weight:500}
+.ai-badge{margin-left:auto;font-size:12px;padding:4px 10px;border-radius:99px;background:var(--orange-soft);color:var(--orange);font-weight:600;white-space:nowrap}
+nav.tabs{display:flex;gap:4px;padding:10px 18px 0;max-width:1240px;margin:0 auto}
+nav.tabs button{border:0;background:none;padding:8px 14px;border-radius:10px 10px 0 0;cursor:pointer;color:var(--soft);font-weight:600}
+nav.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:inset 0 -3px 0 var(--blue)}
+main{max-width:1240px;margin:0 auto;padding:0 18px 28px}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:18px;padding-top:16px}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow)}
+.stage{padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px;position:sticky;top:70px}
+@media (max-width:860px){.stage{position:static}}
+.avatar-wrap{width:100%;max-width:340px;aspect-ratio:1;position:relative;border-radius:50%;
+  background:radial-gradient(circle at 50% 38%,var(--blue-soft),var(--sunken) 70%);display:grid;place-items:center;overflow:hidden}
+.avatar-wrap::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 4px transparent;transition:box-shadow .2s}
+.avatar-wrap[data-state=speaking]::after{box-shadow:inset 0 0 0 calc(4px + var(--amp,0)*10px) color-mix(in srgb,var(--green) 70%,transparent)}
+.avatar-wrap[data-state=listening]::after{box-shadow:inset 0 0 0 5px color-mix(in srgb,var(--blue) 75%,transparent)}
+.avatar-wrap[data-state=thinking]::after{box-shadow:inset 0 0 0 5px color-mix(in srgb,var(--orange) 75%,transparent);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.4}}
+#svgAvatar{width:88%;height:88%;transition:transform .35s ease}
+#photoAvatar{display:none;width:100%;height:100%;object-fit:cover;transform-origin:50% 70%}
+.avatar-wrap.photo #photoAvatar{display:block;animation:breathe 4.5s ease-in-out infinite}
+.avatar-wrap.photo #svgAvatar{display:none}
+.avatar-wrap.photo[data-state=speaking] #photoAvatar{animation:breathe 4.5s ease-in-out infinite,talk .32s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.015) translateY(-1px)}}
+@keyframes talk{50%{filter:brightness(1.04)}}
+.status{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--soft);font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+.status[data-s=listening] .dot{background:var(--blue)}.status[data-s=speaking] .dot{background:var(--green)}.status[data-s=thinking] .dot{background:var(--orange)}
+.controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn{border:1px solid var(--border);background:var(--panel);border-radius:12px;padding:9px 14px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--blue)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.warn{background:var(--red-soft);border-color:transparent;color:var(--red)}
+.mic{width:74px;height:74px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:30px;cursor:pointer;box-shadow:var(--shadow)}
+.mic.on{background:var(--red);animation:pulse 1.6s infinite}
+.mic:disabled{opacity:.4;cursor:not-allowed}
+.hint{font-size:12.5px;color:var(--mute);text-align:center;max-width:340px}
+.chat{display:flex;flex-direction:column;min-height:70vh}
+.chat-head{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--border);background:var(--sunken);border-radius:99px;padding:5px 11px;font-size:13.5px;cursor:pointer;font-weight:600}
+.chip:hover{border-color:var(--blue);color:var(--blue)}
+.chip small{color:var(--mute);font-weight:500}
+#log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;max-height:62vh}
+.msg{max-width:88%;padding:10px 13px;border-radius:14px;white-space:pre-wrap}
+.msg.tutor{background:var(--sunken);border-top-left-radius:4px}
+.msg.user{background:var(--blue);color:#fff;align-self:flex-end;border-top-right-radius:4px}
+.msg.sys{align-self:center;font-size:12.5px;color:var(--mute);background:none;padding:2px}
+.msg .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:6px;margin-right:6px;vertical-align:1px}
+.t-vois{background:var(--blue-soft);color:var(--blue)}.t-pense{background:var(--orange-soft);color:var(--orange)}
+.t-fais{background:var(--green-soft);color:var(--green)}.t-verif{background:var(--red-soft);color:var(--red)}
+.ok{border-left:4px solid var(--green)}.ko{border-left:4px solid var(--orange)}
+.composer{display:flex;gap:8px;padding:12px;border-top:1px solid var(--border)}
+.composer input{flex:1;border:1px solid var(--border);background:var(--sunken);border-radius:12px;padding:10px 12px}
+.quick{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 12px}
+.panel{padding:18px;margin-top:16px}
+.panel h2{margin:0 0 10px;font-size:18px}
+.panel h3{margin:18px 0 8px;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--border);text-align:left}
+th{color:var(--soft);font-weight:600}
+.bar{height:9px;border-radius:9px;background:var(--sunken);overflow:hidden;min-width:90px}
+.bar i{display:block;height:100%;background:var(--green)}
+.form{display:grid;grid-template-columns:200px 1fr;gap:10px 14px;align-items:center;max-width:720px}
+@media (max-width:600px){.form{grid-template-columns:1fr}}
+.form input,.form select{border:1px solid var(--border);background:var(--sunken);border-radius:10px;padding:8px 10px;width:100%}
+.note{font-size:13px;color:var(--soft)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi div{background:var(--sunken);border-radius:12px;padding:10px 12px}.kpi b{display:block;font-size:22px}
+dialog{border:0;border-radius:var(--r);padding:0;background:var(--panel);color:var(--ink);max-width:min(640px,94vw);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:16px;display:flex;flex-direction:column;gap:10px}
+video,#snap{width:100%;border-radius:12px;background:#000}
+.ethic{font-size:12px;color:var(--mute);text-align:center;padding:14px 18px}
+.sr{position:absolute;left:-9999px}
+@media (max-width:600px){#hdrName{display:none}.grid{grid-template-columns:minmax(0,1fr)}.avatar-wrap{max-width:230px}h1{font-size:15px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <h1>Maths au Cube · Avatar Live <small id="hdrName">— tuteur numérique de M. Nacer</small></h1>
+  <span class="ai-badge" title="Transparence : ce tuteur est une IA, pas une personne.">IA · pas un humain</span>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-v="seance">Séance</button>
+  <button role="tab" aria-selected="false" data-v="progres">Progression</button>
+  <button role="tab" aria-selected="false" data-v="reglages">Réglages</button>
+</nav>
+<main>
+<!-- ================= SÉANCE ================= -->
+<section class="view on" id="v-seance">
+ <div class="grid">
+  <div class="card stage">
+    <div class="avatar-wrap" id="avWrap" data-state="idle">
+      <svg id="svgAvatar" viewBox="0 0 200 200" aria-label="Avatar du tuteur">
+        <defs><linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E3B48F"/><stop offset="1" stop-color="#C9946E"/></linearGradient></defs>
+        <g id="body"><path d="M40 200 C45 160 70 148 100 148 C130 148 155 160 160 200Z" fill="#1D63C9"/>
+          <path d="M86 150 L100 172 L114 150Z" fill="#fff"/><rect x="94" y="168" width="12" height="32" fill="#CC6A12"/></g>
+        <g id="head">
+          <rect x="88" y="128" width="24" height="24" rx="6" fill="#C9946E"/>
+          <ellipse cx="100" cy="92" rx="44" ry="50" fill="url(#skin)"/>
+          <path d="M56 84 C56 46 80 36 100 36 C124 36 146 48 144 84 C140 66 128 58 100 58 C76 58 62 66 56 84Z" fill="#2A211C"/>
+          <path d="M66 112 C70 136 86 144 100 144 C114 144 130 136 134 112 C126 126 114 130 100 130 C86 130 74 126 66 112Z" fill="#2A211C" opacity=".85"/>
+          <ellipse cx="56" cy="96" rx="6" ry="10" fill="#C9946E"/><ellipse cx="144" cy="96" rx="6" ry="10" fill="#C9946E"/>
+          <g id="brows" fill="#2A211C"><rect id="browL" x="70" y="72" width="20" height="4" rx="2"/><rect id="browR" x="110" y="72" width="20" height="4" rx="2"/></g>
+          <g id="eyes"><g id="eyeL"><ellipse cx="80" cy="88" rx="7" ry="7" fill="#fff"/><circle class="pupil" cx="80" cy="88" r="3.6" fill="#1B1B1B"/></g>
+            <g id="eyeR"><ellipse cx="120" cy="88" rx="7" ry="7" fill="#fff"/><circle class="pupil" cx="120" cy="88" r="3.6" fill="#1B1B1B"/></g>
+            <rect id="lidL" x="71" y="80" width="18" height="0" fill="#D7A781"/><rect id="lidR" x="111" y="80" width="18" height="0" fill="#D7A781"/></g>
+          <g fill="none" stroke="#14231F" stroke-width="2.4"><rect x="68" y="78" width="24" height="20" rx="6"/><rect x="108" y="78" width="24" height="20" rx="6"/><path d="M92 86 H108"/></g>
+          <path d="M100 92 C97 104 96 108 100 110" fill="none" stroke="#A8775A" stroke-width="2"/>
+          <path id="mouth" d="M86 120 Q100 124 114 120 Q100 124 86 120Z" fill="#6B2A22" stroke="#4A1D17" stroke-width="1.5"/>
+        </g>
+      </svg>
+      <img id="photoAvatar" alt="Portrait de l'avatar">
+    </div>
+    <div class="status" id="status" data-s="idle"><span class="dot"></span><span id="statusTxt">Prêt</span></div>
+    <button class="mic" id="micBtn" title="Parler (barre espace)" aria-label="Activer le micro">🎙️</button>
+    <div class="controls">
+      <button class="btn" id="camBtn">📷 Montrer mon exercice</button>
+      <button class="btn" id="stopBtn">⏹ Stop</button>
+    </div>
+    <p class="hint" id="micHint">Micro ouvert en continu : tu peux couper la parole à l'avatar, il s'arrête et t'écoute. Casque conseillé.</p>
+  </div>
+
+  <div class="card chat">
+    <div class="chat-head" id="topics"></div>
+    <div id="log" aria-live="polite"></div>
+    <div class="quick">
+      <button class="chip" data-say="indice">💡 Indice</button>
+      <button class="chip" data-say="explique">📖 Explique la méthode</button>
+      <button class="chip" data-say="répète">🔁 Répète</button>
+      <button class="chip" data-say="suivant">⏭ Exercice suivant</button>
+      <button class="chip" data-say="bilan">📊 Bilan</button>
+    </div>
+    <form class="composer" id="composer">
+      <input id="input" autocomplete="off" placeholder="Écris ta réponse ou ta question… (ex : 12,5 — ou « c'est quoi un cos phi ? »)">
+      <button class="btn primary">Envoyer</button>
+    </form>
+  </div>
+ </div>
+</section>
+
+<!-- ================= PROGRESSION ================= -->
+<section class="view" id="v-progres">
+  <div class="card panel">
+    <h2>Progression de <span id="pgName">—</span></h2>
+    <div class="kpi" id="kpis"></div>
+    <h3>Maîtrise par notion</h3>
+    <table><thead><tr><th>Notion</th><th>Niveau</th><th>Maîtrise</th><th>Essais</th><th>Erreur fréquente</th></tr></thead><tbody id="pgTable"></tbody></table>
+    <h3>Prochaine étape recommandée</h3>
+    <p id="pgNext" class="note"></p>
+    <div class="controls" style="justify-content:flex-start;margin-top:14px">
+      <button class="btn" id="exportBtn">⬇ Export SAFE (JSON, pseudonyme)</button>
+      <label class="btn">⬆ Importer<input type="file" id="importFile" accept="application/json" class="sr"></label>
+      <button class="btn warn" id="resetBtn">Effacer ce profil</button>
+    </div>
+    <p class="note">Données stockées uniquement sur cet appareil (localStorage). Aucune donnée n'est envoyée sauf, en mode IA, le message en cours et un résumé anonyme de progression vers l'API choisie.</p>
+  </div>
+</section>
+
+<!-- ================= RÉGLAGES ================= -->
+<section class="view" id="v-reglages">
+  <div class="card panel">
+    <h2>Élève</h2>
+    <div class="form">
+      <label for="pseudo">Pseudonyme (pas de nom réel)</label><input id="pseudo" placeholder="ex : Volt-17">
+      <label for="track">Section</label>
+      <select id="track"><option value="melec">Terminale Bac Pro MELEC</option><option value="bts">BTS Électrotechnique</option><option value="lycee">Lycée</option><option value="particulier">Cours particulier</option></select>
+    </div>
+    <h2 style="margin-top:22px">Avatar</h2>
+    <div class="form">
+      <label for="tutorName">Nom affiché</label><input id="tutorName" value="M. Nacer">
+      <label for="avMode">Apparence</label>
+      <select id="avMode"><option value="svg">Avatar animé (lèvres synchronisées)</option><option value="photo">Mon portrait / character sheet</option></select>
+      <label>Portrait</label><label class="btn" style="justify-self:start">Choisir une image…<input type="file" id="photoFile" accept="image/*" class="sr"></label>
+      <label for="voice">Voix</label><select id="voice"></select>
+      <label for="rate">Débit</label><input id="rate" type="range" min="0.8" max="1.3" step="0.05" value="1.02">
+      <label for="breakMin">Pause conseillée après (min)</label><input id="breakMin" type="number" min="10" max="90" value="25">
+    </div>
+    <h2 style="margin-top:22px">Cerveau IA (optionnel)</h2>
+    <p class="note">Sans clé : <b>Moteur Nacer hors ligne</b> — exercices générés, correction exacte, indices gradués, diagnostic d'erreurs. Avec clé : dialogue libre, lecture d'exercices par la caméra, explications reformulées. La vérification des réponses chiffrées reste toujours faite par le moteur exact, jamais par l'IA.</p>
+    <div class="form">
+      <label for="apiKey">Clé API Anthropic</label><input id="apiKey" type="password" placeholder="sk-ant-… (stockée sur cet appareil uniquement)">
+      <label for="model">Modèle</label>
+      <select id="model"><option value="claude-opus-5-5">Claude Opus 5.5 (qualité)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (équilibré)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (latence et coût minimum)</option></select>
+      <span></span><button class="btn" id="testApi" style="justify-self:start">Tester la connexion</button>
+    </div>
+    <p class="note" id="apiStatus"></p>
+    <p class="note">⚠ Clé dans le navigateur = usage personnel / démo. Pour un déploiement élèves, passer par un petit serveur relais (voir docs/AVATAR-LIVE.md).</p>
+  </div>
+</section>
+<p class="ethic">Avatar Live est une IA pédagogique créée par M. Nacer (Maths au Cube). Ce n'est pas une personne. Pour toute question personnelle ou difficulté importante, parle à ton professeur.</p>
+</main>
+
+<dialog id="camDlg"><div class="dlg">
+  <b>Montre ton exercice</b>
+  <video id="video" autoplay playsinline muted></video>
+  <img id="snap" alt="" style="display:none">
+  <div class="controls" style="justify-content:flex-start">
+    <button class="btn primary" id="shootBtn">📸 Capturer</button>
+    <label class="btn">🖼 Importer une photo<input type="file" id="shotFile" accept="image/*" capture="environment" class="sr"></label>
+    <button class="btn" id="camClose">Fermer</button>
+  </div>
+  <p class="note" id="camNote">L'image est analysée par le mode IA (clé requise). Elle n'est pas conservée.</p>
+</div></dialog>
+
+<script>
+"use strict";
+/* =====================================================================
+   Maths au Cube — Avatar Live v1.0
+   Architecture : PERCEPTION (voix, caméra) → CERVEAU (moteur Nacer exact
+   + LLM optionnel) → EXPRESSION (TTS + avatar animé) → MÉMOIRE (local)
+   ===================================================================== */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const rnd = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const fr = (x,d=3) => Number(x).toLocaleString('fr-FR',{maximumFractionDigits:d});
+const round = (x,d=3) => Math.round(x*10**d)/10**d;
+
+/* ---------------- STOCKAGE ---------------- */
+const STORE = 'mac_avatar_live_v1';
+const S = Object.assign({
+  settings:{pseudo:'',track:'melec',tutorName:'M. Nacer',avMode:'svg',voice:'',rate:1.02,breakMin:25,apiKey:'',model:'claude-opus-5-5',photo:''},
+  profiles:{}
+}, JSON.parse(localStorage.getItem(STORE)||'{}'));
+const save = () => { try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){ sys('⚠ Stockage plein : image de portrait trop lourde ?'); } };
+function profile(){
+  const k = S.settings.pseudo || 'invité';
+  if(!S.profiles[k]) S.profiles[k] = {created:Date.now(), topics:{}, sessions:0, minutes:0, log:[]};
+  return S.profiles[k];
+}
+function tstat(id){
+  const p = profile();
+  if(!p.topics[id]) p.topics[id] = {level:1, attempts:0, success:0, streak:0, fails:0, recent:[], errors:{}};
+  return p.topics[id];
+}
+
+/* ---------------- MOTEUR PÉDAGOGIQUE (exact, hors ligne) ----------------
+   Chaque notion : fiche JE VOIS / JE PENSE / JE FAIS / JE VÉRIFIE,
+   prérequis, piège, générateur d'exercices sur 3 niveaux
+   (N1 sécurisation · N2 maîtrise · N3 transfert pro) et diagnostic d'erreurs. */
+const near = (a,b,tol) => Math.abs(a-b) <= (tol ?? Math.max(1e-6, Math.abs(b)*0.01));
+const T = {
+ ohm:{label:'Loi d\'Ohm', sec:'Sciences', prereq:'conversions',
+  why:'En dépannage, tu mesures une tension et tu dois savoir quel courant circule — ou retrouver une résistance défectueuse.',
+  fiche:{vois:'Je vois U (volts), I (ampères) ou R (ohms) : deux sont donnés, un est demandé.',
+         pense:'Je pense au triangle U = R × I.',
+         fais:'Je convertis en unités de base (A, Ω, V), puis : U = R×I ; I = U÷R ; R = U÷I.',
+         verifie:'Je vérifie l\'ordre de grandeur et l\'unité : plus R est grand, plus I est petit.'},
+  piege:'Oublier de convertir les milliampères : 20 mA = 0,020 A.',
+  gen(l){
+   if(l===1){const R=pick([10,22,47,100,150,220]),I=pick([0.1,0.2,0.5,1.5,2,2.5]);const U=R*I;
+     return {q:`Une résistance R = ${fr(R)} Ω est traversée par un courant I = ${fr(I)} A. Calcule la tension U à ses bornes, en volts.`,a:U,unit:'V',
+       diag:v=>near(v,R/I)?'Tu as divisé R par I. Ici on cherche U : on multiplie.':near(v,I/R)?'Tu as fait I ÷ R. Pour U, c\'est R × I.':null,
+       steps:[`On cherche U, on connaît R et I.`,`U = R × I`,`U = ${fr(R)} × ${fr(I)} = ${fr(U)} V`]};}
+   if(l===2){const R=pick([100,220,470,1000]),U=pick([5,12,24]);const ImA=round(U/R*1000,2);
+     return {q:`Une LED de signalisation est protégée par une résistance de ${fr(R)} Ω soumise à ${U} V. Calcule le courant en milliampères (mA).`,a:ImA,unit:'mA',tol:Math.max(0.05,ImA*0.01),
+       diag:v=>near(v,ImA/1000,ImA/1000*0.02)?'Ton calcul est juste mais en ampères : la question demande des milliampères (× 1000).':near(v,U*R)?'Tu as multiplié U × R. Pour I, on divise : I = U ÷ R.':near(v,R/U*1000,1)?'Tu as fait R ÷ U. C\'est U ÷ R.':null,
+       steps:[`On cherche I : I = U ÷ R`,`I = ${U} ÷ ${fr(R)} = ${fr(ImA/1000,5)} A`,`En mA : × 1000 → ${fr(ImA,2)} mA`]};}
+   const ImA=pick([4,8,12,16,20]),R=250,U=round(R*ImA/1000,3);
+   return {q:`Capteur industriel 4-20 mA : la boucle traverse une résistance de mesure de 250 Ω. L'automate lit un courant de ${ImA} mA. Quelle tension U (en V) mesure-t-il ?`,a:U,unit:'V',
+     diag:v=>near(v,R*ImA)?'Tu as gardé les mA : convertis d\'abord en ampères (÷ 1000).':null,
+     steps:[`I = ${ImA} mA = ${fr(ImA/1000)} A`,`U = R × I = 250 × ${fr(ImA/1000)}`,`U = ${fr(U)} V`]};}},
+ puissance:{label:'Puissance électrique', sec:'Sciences', prereq:'conversions',
+  why:'Choisir un disjoncteur, c\'est connaître le courant absorbé par un appareil à partir de sa puissance.',
+  fiche:{vois:'Je vois une puissance P (W), une tension U (V), un courant I (A), parfois un cos φ.',
+         pense:'Je pense à P = U × I (résistif) ou P = U × I × cos φ (moteur, monophasé).',
+         fais:'Je remplace, puis j\'isole l\'inconnue : I = P ÷ U.',
+         verifie:'Je vérifie : un radiateur de 2000 W sous 230 V tire environ 9 A — cohérent avec un disjoncteur 16 A.'},
+  piege:'Oublier le cos φ pour un moteur, ou confondre W et kW.',
+  gen(l){
+   if(l===1){const U=230,I=pick([2,4,5,8,10]);const P=U*I;
+     return {q:`Un appareil sous ${U} V absorbe ${I} A. Calcule sa puissance P en watts.`,a:P,unit:'W',
+       diag:v=>near(v,U/I)?'Tu as divisé. P = U × I.':null,steps:[`P = U × I`,`P = ${U} × ${I}`,`P = ${fr(P)} W`]};}
+   if(l===2){const P=pick([1000,1500,2000,2500,3000]),U=230;const I=round(P/U,2);
+     return {q:`Un radiateur de ${fr(P)} W est branché sous 230 V. Calcule le courant I absorbé (en A, au centième).`,a:I,unit:'A',tol:0.02,
+       diag:v=>near(v,P*U)?'Tu as multiplié : on cherche I, donc I = P ÷ U.':near(v,U/P,0.01)?'Tu as fait U ÷ P : c\'est P ÷ U.':null,
+       steps:[`P = U × I donc I = P ÷ U`,`I = ${fr(P)} ÷ 230`,`I ≈ ${fr(I,2)} A`]};}
+   const U=230,I=pick([4,6,8,10]),c=pick([0.8,0.85,0.9]);const P=round(U*I*c,1);
+   return {q:`Un moteur monophasé (U = 230 V) absorbe I = ${I} A avec un facteur de puissance cos φ = ${fr(c)}. Calcule sa puissance active P (en W).`,a:P,unit:'W',tol:1,
+     diag:v=>near(v,U*I,1)?'Tu as oublié le cos φ : pour un moteur, P = U × I × cos φ.':null,
+     steps:[`P = U × I × cos φ`,`P = 230 × ${I} × ${fr(c)}`,`P = ${fr(P,1)} W`]};}},
+ energie:{label:'Énergie et facture', sec:'Sciences', prereq:'conversions',
+  why:'Un client te demandera toujours : « combien ça va me coûter ? »',
+  fiche:{vois:'Je vois une puissance et une durée — on parle d\'énergie, de kWh ou de prix.',
+         pense:'Je pense à E = P × t, avec P en kW et t en heures pour obtenir des kWh.',
+         fais:'Je convertis W → kW (÷ 1000) et min → h (÷ 60), puis je multiplie.',
+         verifie:'Je vérifie : 1 kW pendant 1 h = 1 kWh.'},
+  piege:'Multiplier des watts par des minutes sans convertir.',
+  gen(l){
+   if(l===1){const P=pick([1,2,3]),t=pick([2,3,4,5]);
+     return {q:`Un chauffe-eau de ${P} kW fonctionne ${t} h. Calcule l'énergie consommée en kWh.`,a:P*t,unit:'kWh',diag:()=>null,steps:[`E = P × t`,`E = ${P} × ${t}`,`E = ${P*t} kWh`]};}
+   if(l===2){const P=pick([1500,2000,2400]),m=pick([30,45,90]);const E=round(P/1000*m/60,3);
+     return {q:`Un four de ${fr(P)} W fonctionne ${m} minutes. Calcule l'énergie consommée en kWh.`,a:E,unit:'kWh',tol:0.01,
+       diag:v=>near(v,P*m,1)?'Tu as multiplié W × min : convertis d\'abord en kW et en heures.':near(v,P/1000*m,0.1)?'Les minutes doivent être converties en heures (÷ 60).':near(v,P*m/60,1)?'Résultat en Wh : divise par 1000 pour des kWh.':null,
+       steps:[`P = ${fr(P)} W = ${fr(P/1000)} kW ; t = ${m} min = ${fr(m/60,3)} h`,`E = P × t = ${fr(P/1000)} × ${fr(m/60,3)}`,`E = ${fr(E)} kWh`]};}
+   const P=pick([2,3]),h=pick([4,6,8]),j=30,pr=0.25;const C=round(P*h*j*pr,2);
+   return {q:`Une pompe de ${P} kW tourne ${h} h par jour pendant ${j} jours. Le kWh coûte 0,25 €. Calcule le coût en euros.`,a:C,unit:'€',tol:0.05,
+     diag:v=>near(v,P*h*j,0.5)?'Tu as trouvé l\'énergie en kWh : il reste à multiplier par le prix.':null,
+     steps:[`E = ${P} × ${h} × ${j} = ${P*h*j} kWh`,`Coût = E × prix = ${P*h*j} × 0,25`,`Coût = ${fr(C,2)} €`]};}},
+ rendement:{label:'Rendement', sec:'Sciences', prereq:'pourcentage',
+  why:'Un moteur ne rend jamais toute l\'énergie reçue : le rendement dit combien est perdu en chaleur.',
+  fiche:{vois:'Je vois une puissance absorbée Pa et une puissance utile Pu.',
+         pense:'Je pense à η = Pu ÷ Pa (toujours plus petit que 1, soit moins de 100 %).',
+         fais:'Je divise Pu par Pa, puis × 100 pour un pourcentage.',
+         verifie:'Je vérifie : si je trouve plus de 100 %, j\'ai inversé.'},
+  piege:'Inverser Pu et Pa.',
+  gen(l){
+   if(l===1){const Pa=pick([1000,2000,4000,5000]),e=pick([0.75,0.8,0.85,0.9]);const Pu=Pa*e;
+     return {q:`Un moteur absorbe Pa = ${fr(Pa)} W et fournit Pu = ${fr(Pu)} W. Calcule son rendement en %.`,a:e*100,unit:'%',tol:0.5,
+       diag:v=>near(v,e,0.01)?'Juste, mais en décimal : × 100 pour un pourcentage.':v>100?'Plus de 100 % est impossible : tu as fait Pa ÷ Pu.':null,
+       steps:[`η = Pu ÷ Pa`,`η = ${fr(Pu)} ÷ ${fr(Pa)} = ${fr(e)}`,`η = ${fr(e*100)} %`]};}
+   if(l===2){const Pa=pick([1500,3000,7500]),e=pick([0.8,0.85,0.9]);const Pu=Pa*e;
+     return {q:`Un moteur de rendement ${fr(e*100)} % absorbe ${fr(Pa)} W. Calcule la puissance utile Pu en W.`,a:Pu,unit:'W',
+       diag:v=>near(v,Pa/e,1)?'Tu as divisé par le rendement : Pu = η × Pa.':near(v,Pa-Pu,1)?'Ça, ce sont les pertes. Pu = η × Pa.':null,
+       steps:[`Pu = η × Pa`,`Pu = ${fr(e)} × ${fr(Pa)}`,`Pu = ${fr(Pu)} W`]};}
+   const Pu=pick([3000,5500,7500]),e=pick([0.8,0.85,0.88]);const Pa=Pu/e;const pertes=round(Pa-Pu,0);
+   return {q:`Plaque moteur : Pu = ${fr(Pu)} W, rendement ${fr(e*100)} %. Calcule les pertes (en W, à l'unité) dissipées en chaleur.`,a:pertes,unit:'W',tol:2,
+     diag:v=>near(v,Pa,2)?'Ça, c\'est la puissance absorbée. Pertes = Pa − Pu.':near(v,Pu*(1-e),2)?'Les pertes ne valent pas Pu × (1 − η) : calcule d\'abord Pa = Pu ÷ η.':null,
+     steps:[`Pa = Pu ÷ η = ${fr(Pu)} ÷ ${fr(e)} ≈ ${fr(Pa,0)} W`,`Pertes = Pa − Pu`,`Pertes ≈ ${fr(pertes,0)} W`]};}},
+ equation:{label:'Équations du 1er degré', sec:'Maths', prereq:'relatifs',
+  why:'Isoler une inconnue, c\'est ce que tu fais à chaque fois que tu transformes une formule (I = P ÷ U…).',
+  fiche:{vois:'Je vois une égalité avec une inconnue x.',
+         pense:'Je pense à la balance : ce que je fais d\'un côté, je le fais de l\'autre.',
+         fais:'1) J\'enlève le nombre ajouté (opération inverse). 2) Je divise par le coefficient de x.',
+         verifie:'Je remplace x par ma solution : les deux côtés doivent être égaux.'},
+  piege:'Changer de côté sans changer d\'opération (le + devient −, le × devient ÷).',
+  gen(l){
+   const x=l===1?rnd(1,9):rnd(-9,9)||3, a=l===1?rnd(2,6):pick([-5,-4,-3,-2,2,3,4,5,7]), b=rnd(-12,12)||5;
+   if(l<3){const c=a*x+b;const sb=b<0?`− ${-b}`:`+ ${b}`;
+     return {q:`Résous : ${a}x ${sb} = ${c}. Donne la valeur de x.`,a:x,unit:'',
+       diag:v=>near(v,(c+b)/a,0.001)?`Erreur de signe : pour enlever ${sb.replace(' ','')}, on fait l\'opération inverse.`:near(v,(c-b)*a,0.001)?'À la fin, on divise par le coefficient, on ne multiplie pas.':near(v,-x,0.001)?'Attention au signe de ta réponse.':null,
+       steps:[`${a}x = ${c} ${b<0?'+ '+(-b):'− '+b} = ${c-b}`,`x = ${c-b} ÷ ${a}`,`x = ${x}. Vérif : ${a}×${x} ${sb} = ${c} ✔`]};}
+   const k=rnd(2,5),m=rnd(1,6),c=k*(x+m);
+   return {q:`Résous : ${k}(x + ${m}) = ${c}. Donne x.`,a:x,unit:'',
+     diag:v=>near(v,(c-m)/k,0.001)?'Développe d\'abord : '+k+'x + '+k*m+', ou divise d\'abord les deux côtés par '+k+'.':null,
+     steps:[`On divise par ${k} : x + ${m} = ${c/k}`,`x = ${c/k} − ${m}`,`x = ${x}`]};}},
+ pourcentage:{label:'Pourcentages', sec:'Maths', prereq:'conversions',
+  why:'Remises sur le matériel, TVA, taux de charge d\'un transfo : les % sont partout sur un chantier.',
+  fiche:{vois:'Je vois « % », « augmente », « baisse », « remise », « taux ».',
+         pense:'Je pense au coefficient multiplicateur : +t % → × (1 + t/100) ; −t % → × (1 − t/100).',
+         fais:'Je calcule le coefficient, puis je multiplie la valeur de départ.',
+         verifie:'Je vérifie : une hausse donne un résultat plus grand, une baisse plus petit.'},
+  piege:'Ajouter le pourcentage au lieu d\'appliquer le coefficient.',
+  gen(l){
+   if(l===1){const t=pick([10,20,25,50]),N=pick([40,80,120,200,360]);
+     return {q:`Calcule ${t} % de ${N}.`,a:N*t/100,unit:'',diag:v=>near(v,N+N*t/100)?'Tu as calculé la valeur augmentée : on demandait seulement '+t+' %.':null,
+       steps:[`${t} % de ${N} = ${N} × ${t}/100`,`= ${fr(N*t/100)}`]};}
+   if(l===2){const t=pick([5,15,20,30]),N=pick([80,120,250,400]),up=Math.random()<.5;const r=round(N*(up?1+t/100:1-t/100),2);
+     return {q:`Un disjoncteur coûte ${N} €. Son prix ${up?'augmente':'baisse'} de ${t} %. Quel est le nouveau prix (en €) ?`,a:r,unit:'€',tol:0.02,
+       diag:v=>near(v,N*t/100,0.02)?'Ça, c\'est le montant de la variation. Il faut l\'appliquer au prix.':near(v,N*(up?1-t/100:1+t/100),0.02)?'Sens inversé : vérifie si c\'est une hausse ou une baisse.':null,
+       steps:[`Coefficient = ${up?'1 + ':'1 − '}${t}/100 = ${fr(up?1+t/100:1-t/100)}`,`${N} × ${fr(up?1+t/100:1-t/100)} = ${fr(r,2)} €`]};}
+   const a=pick([200,250,400,500]),t=pick([10,20,25,-20,-10]);const b=a*(1+t/100);
+   return {q:`La consommation d'un atelier passe de ${a} kWh à ${fr(b)} kWh. Calcule le taux d'évolution en % (négatif si baisse).`,a:t,unit:'%',tol:0.2,
+     diag:v=>near(v,b-a,0.2)?'Ça, c\'est la variation absolue. Taux = (arrivée − départ) ÷ départ × 100.':near(v,-t,0.2)?'Attention au signe : (arrivée − départ).':null,
+     steps:[`Taux = (${fr(b)} − ${a}) ÷ ${a} × 100`,`= ${fr(b-a)} ÷ ${a} × 100`,`= ${fr(t)} %`]};}},
+ derivee:{label:'Dérivées', sec:'Maths', prereq:'relatifs',
+  why:'La dérivée mesure une vitesse de variation : vitesse de montée en température, pente d\'une courbe de charge.',
+  fiche:{vois:'Je vois f(x) et on demande f\'(x), une pente ou un coefficient directeur de tangente.',
+         pense:'Je pense aux règles : (x²)\' = 2x ; (ax)\' = a ; (constante)\' = 0.',
+         fais:'Je dérive terme par terme, puis je remplace x par la valeur demandée.',
+         verifie:'Je vérifie le signe : si la courbe monte en ce point, f\'(x) > 0.'},
+  piege:'Oublier que la constante disparaît, ou dériver x² en x.',
+  gen(l){
+   const a=l===1?rnd(1,5):pick([-3,-2,-1,1,2,3,4]), b=l===1?0:rnd(-6,6), c=rnd(-9,9), x0=l===1?rnd(1,4):rnd(-3,4);
+   const d=2*a*x0+b;
+   const f=`${a===1?'':a===-1?'−':a}x²${b?(b>0?` + ${b}x`:` − ${-b}x`):''}${c?(c>0?` + ${c}`:` − ${-c}`):''}`;
+   return {q:l===3?`La température d'un bobinage est modélisée par f(x) = ${f} (x en minutes). Calcule la vitesse de variation f'(${x0}).`:`Soit f(x) = ${f}. Calcule f'(${x0}).`,a:d,unit:'',
+     diag:v=>near(v,a*x0*x0+b*x0+c,0.001)?'Tu as calculé f('+x0+') et pas f\''+'('+x0+'). Dérive d\'abord.':near(v,a*x0+b,0.001)?'(x²)\' = 2x : n\'oublie pas le facteur 2.':near(v,d+c,0.001)?'La constante disparaît quand on dérive.':null,
+     steps:[`f'(x) = ${2*a}x${b?(b>0?' + '+b:' − '+(-b)):''}`,`f'(${x0}) = ${2*a} × (${x0})${b?(b>0?' + '+b:' − '+(-b)):''}`,`f'(${x0}) = ${d}`]};}},
+ affine:{label:'Fonctions affines', sec:'Maths', prereq:'relatifs',
+  why:'Un tarif « abonnement + prix au kWh » ou une caractéristique de capteur linéaire, c\'est une fonction affine.',
+  fiche:{vois:'Je vois deux points, une droite, ou une expression f(x) = ax + b.',
+         pense:'Je pense : a = (y₂ − y₁) ÷ (x₂ − x₁) (la pente) ; b = valeur en x = 0.',
+         fais:'Je calcule les différences, je divise, puis b = y₁ − a × x₁.',
+         verifie:'Je vérifie avec le 2e point : a × x₂ + b doit donner y₂.'},
+  piege:'Inverser les différences (x en haut, y en bas).',
+  gen(l){
+   const a=pick([-3,-2,2,3,4,5]),b=rnd(-6,8),x1=rnd(0,3),x2=x1+rnd(1,4);
+   if(l===1) return {q:`Une droite passe par A(${x1} ; ${a*x1+b}) et B(${x2} ; ${a*x2+b}). Calcule son coefficient directeur a.`,a:a,unit:'',
+     diag:v=>near(v,1/a,0.001)?'Tu as fait Δx ÷ Δy : c\'est Δy ÷ Δx.':near(v,-a,0.001)?'Attention au signe : fais (y_B − y_A) et (x_B − x_A) dans le même ordre.':null,
+     steps:[`a = (y_B − y_A) ÷ (x_B − x_A)`,`a = (${a*x2+b} − ${a*x1+b}) ÷ (${x2} − ${x1})`,`a = ${a}`]};
+   if(l===2) return {q:`Une droite passe par A(${x1} ; ${a*x1+b}) et B(${x2} ; ${a*x2+b}). Calcule son ordonnée à l'origine b.`,a:b,unit:'',
+     diag:v=>near(v,a,0.001)?'Ça c\'est a. Ensuite : b = y_A − a × x_A.':null,
+     steps:[`a = ${a}`,`b = y_A − a × x_A = ${a*x1+b} − ${a} × ${x1}`,`b = ${b}`]};
+   const abo=pick([10,12,15]),p=pick([0.2,0.25]),k=pick([150,200,300]);const C=round(abo+p*k,2);
+   return {q:`Facture : abonnement ${abo} € par mois + ${fr(p)} € par kWh. Combien paie-t-on pour ${k} kWh dans le mois (en €) ?`,a:C,unit:'€',tol:0.02,
+     diag:v=>near(v,p*k,0.02)?'Tu as oublié l\'abonnement (b) : C = a × x + b.':null,
+     steps:[`C(x) = ${fr(p)}x + ${abo}`,`C(${k}) = ${fr(p)} × ${k} + ${abo}`,`C = ${fr(C,2)} €`]};}},
+ relatifs:{label:'Nombres relatifs', sec:'Prérequis', prereq:null,
+  why:'Sans les règles de signes, toutes les équations et dérivées s\'écroulent. On consolide.',
+  fiche:{vois:'Je vois des nombres négatifs, des parenthèses, des signes « − ».',
+         pense:'Addition : signes différents → je soustrais et je garde le signe du plus « fort ». Multiplication : signes égaux → +, différents → −.',
+         fais:'Je repère l\'opération, j\'applique la règle de signe, puis je calcule.',
+         verifie:'Je vérifie sur une droite graduée ou avec une température (−3 °C puis +5 °C).'},
+  piege:'Appliquer la règle « moins par moins = plus » à une addition.',
+  gen(l){
+   const a=rnd(2,12),b=rnd(2,12);
+   if(l===1) return {q:`Calcule : (−${a}) + ${b}.`,a:b-a,unit:'',diag:v=>near(v,a+b,0.001)?'Signes différents : on soustrait les distances à zéro.':near(v,a-b,0.001)?'Bonne distance, mauvais signe : qui est le plus loin de zéro ?':null,steps:[`Signes différents → ${b} − ${a}`,`= ${b-a}`]};
+   if(l===2) return {q:`Calcule : (−${a}) × (−${b}).`,a:a*b,unit:'',diag:v=>near(v,-a*b,0.001)?'Deux signes « − » multipliés donnent « + ».':null,steps:[`− × − = +`,`${a} × ${b} = ${a*b}`]};
+   return {q:`Il fait −${a} °C à 6 h. La température baisse encore de ${b} °C. Quelle température à 8 h ?`,a:-a-b,unit:'°C',diag:v=>near(v,a+b,0.001)||near(v,-a+b,0.001)?'Une baisse fait descendre encore plus bas sous zéro.':null,steps:[`−${a} − ${b}`,`= −${a+b} °C`]};}},
+ conversions:{label:'Conversions d\'unités', sec:'Prérequis', prereq:null,
+  why:'La moitié des erreurs en électricité sont des erreurs d\'unité. On sécurise.',
+  fiche:{vois:'Je vois un préfixe : m (milli), k (kilo), M (méga), ou des minutes.',
+         pense:'Je pense : milli = ÷ 1000 ; kilo = × 1000 ; minutes → heures = ÷ 60.',
+         fais:'Grande unité → petite : je multiplie. Petite → grande : je divise.',
+         verifie:'Je vérifie : 1 kW = 1000 W, donc le nombre en W est plus grand.'},
+  piege:'Multiplier au lieu de diviser.',
+  gen(l){
+   if(l===1){const m=pick([20,150,250,500]);return {q:`Convertis ${m} mA en ampères.`,a:m/1000,unit:'A',diag:v=>near(v,m*1000)?'mA → A : on divise par 1000.':null,steps:[`${m} ÷ 1000`,`= ${fr(m/1000)} A`]};}
+   if(l===2){const k=pick([1.5,2.2,4,7.5]);return {q:`Convertis ${fr(k)} kW en watts.`,a:k*1000,unit:'W',diag:v=>near(v,k/1000,1e-6)?'kW → W : on multiplie par 1000.':null,steps:[`${fr(k)} × 1000`,`= ${fr(k*1000)} W`]};}
+   const m=pick([15,30,45,90,150]);return {q:`Convertis ${m} minutes en heures (décimal).`,a:round(m/60,3),unit:'h',tol:0.01,diag:v=>near(v,m/100,0.001)?'Une heure = 60 min, pas 100 : on divise par 60.':null,steps:[`${m} ÷ 60`,`= ${fr(m/60,3)} h`]};}}
+};
+
+/* ---------------- PAROLE : synthèse + reconnaissance ---------------- */
+const synth = window.speechSynthesis;
+let voices=[], speaking=false, speakQueue=[], currentUtter='', spokenSinceInterrupt='';
+function loadVoices(){
+  voices = synth ? synth.getVoices().filter(v=>/^fr/i.test(v.lang)) : [];
+  const sel=$('#voice'); sel.innerHTML='';
+  if(!voices.length){ sel.innerHTML='<option value="">Voix française par défaut</option>'; return; }
+  voices.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=`${v.name} (${v.lang})`;sel.appendChild(o);});
+  const pref = S.settings.voice || (voices.find(v=>/henri|paul|thomas|male|homme/i.test(v.name))||voices.find(v=>/google/i.test(v.name))||voices[0]).name;
+  sel.value = pref;
+}
+if(synth){ loadVoices(); synth.onvoiceschanged = loadVoices; }
+
+/* Version « prononçable » d'un texte mathématique */
+function sayable(t){
+  return t.replace(/f'\(/g,'f prime de (').replace(/f\(x\)/g,'f de x').replace(/x²/g,'x au carré').replace(/²/g,' au carré')
+   .replace(/×/g,' fois ').replace(/÷/g,' divisé par ').replace(/−/g,' moins ').replace(/ = /g,' égale ').replace(/→/g,', donc ')
+   .replace(/cos φ/g,'cosinus phi').replace(/η/g,'êta').replace(/Δ/g,'delta ').replace(/\bPa\b/g,'P a').replace(/\bPu\b/g,'P u')
+   .replace(/(\d)\s?kWh\b/g,'$1 kilowattheures').replace(/(\d)\s?kW\b/g,'$1 kilowatts').replace(/(\d)\s?mA\b/g,'$1 milliampères')
+   .replace(/(\d)\s?Ω/g,'$1 ohms').replace(/(\d)\s?W\b/g,'$1 watts').replace(/(\d)\s?V\b/g,'$1 volts').replace(/(\d)\s?A\b/g,'$1 ampères')
+   .replace(/(\d)\s?h\b/g,'$1 heures').replace(/(\d)\s?€/g,'$1 euros').replace(/°C/g,' degrés').replace(/%/g,' pour cent')
+   .replace(/[✔✅💡📖🔁⏭📊👉🎯]/gu,'').replace(/\s{2,}/g,' ');
+}
+function speak(text){
+  if(!synth){ return Promise.resolve(); }
+  return new Promise(res=>{
+    const parts = sayable(text).split(/(?<=[.!?:])\s+/).filter(Boolean);
+    parts.forEach((p,i)=>speakQueue.push({p, done:i===parts.length-1?res:null}));
+    if(!speaking) nextUtter();
+  });
+}
+function nextUtter(){
+  const it = speakQueue.shift();
+  if(!it){ speaking=false; setState(mic.on?'listening':'idle'); mouthTo(0); return; }
+  speaking=true; setState('speaking'); currentUtter=it.p;
+  const u = new SpeechSynthesisUtterance(it.p);
+  u.lang='fr-FR'; u.rate=+S.settings.rate||1;
+  const v = voices.find(v=>v.name===S.settings.voice); if(v) u.voice=v;
+  u.onboundary = e => { if(e.name==='word' || e.charIndex!=null){ const w=it.p.slice(e.charIndex).split(/\s/)[0]||''; lipWord(w); } };
+  u.onend = u.onerror = () => { if(it.done) it.done(); nextUtter(); };
+  synth.speak(u); lipFallback();
+}
+function hush(){ speakQueue.length=0; if(synth) synth.cancel(); speaking=false; mouthTo(0); setState(mic.on?'listening':'idle'); }
+
+/* Reconnaissance continue avec « barge-in » (couper la parole) */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = {on:false, rec:null};
+function startMic(){
+  if(!SR){ sys('Reconnaissance vocale indisponible sur ce navigateur (utilise Chrome ou Edge). Le clavier fonctionne.'); return; }
+  const r = new SR(); r.lang='fr-FR'; r.continuous=true; r.interimResults=true;
+  r.onresult = e => {
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const txt = e.results[i][0].transcript.trim();
+      if(!txt) continue;
+      if(speaking && !isEcho(txt) && txt.split(/\s+/).length>=2){ hush(); sys('✋ Interruption entendue — je t\'écoute.'); }
+      if(!speaking) nod();
+      if(e.results[i].isFinal && !isEcho(txt)) handleUser(txt);
+    }
+  };
+  r.onerror = e => { if(e.error==='not-allowed'){ sys('Micro refusé. Autorise le micro dans le navigateur.'); stopMic(); } };
+  r.onend = () => { if(mic.on) try{ r.start(); }catch(_){} };
+  try{ r.start(); }catch(_){}
+  mic.rec=r; mic.on=true; $('#micBtn').classList.add('on'); $('#micBtn').setAttribute('aria-label','Couper le micro');
+  if(!speaking) setState('listening');
+}
+function stopMic(){ mic.on=false; try{mic.rec&&mic.rec.stop();}catch(_){} $('#micBtn').classList.remove('on'); if(!speaking) setState('idle'); }
+/* Filtre d'écho : le micro entend parfois la voix de l'avatar */
+function isEcho(txt){
+  const norm=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2);
+  const heard=norm(txt), said=new Set(norm(currentUtter+' '+(lastTutor||'')));
+  if(!heard.length) return true;
+  return speaking && heard.filter(w=>said.has(w)).length/heard.length > 0.6;
+}
+
+/* ---------------- AVATAR : expression ---------------- */
+const avWrap=$('#avWrap');
+function setState(s){
+  avWrap.dataset.state=s; $('#status').dataset.s=s;
+  $('#statusTxt').textContent={idle:'Prêt',listening:'J\'écoute…',thinking:'Je réfléchis…',speaking:'Je parle'}[s]||s;
+  $('#brows').style.transform = s==='thinking'?'translateY(-3px)':s==='listening'?'translateY(-1.5px)':'';
+  $('#svgAvatar').style.transform = s==='listening'?'rotate(-3deg)':s==='thinking'?'rotate(2deg) translateY(-2px)':'';
+}
+function mouthTo(open, wide=1){
+  const o=Math.max(0,Math.min(1,open)), w=14*wide;
+  $('#mouth').setAttribute('d',`M${100-w} 120 Q100 ${124+o*3} ${100+w} 120 Q100 ${124+o*14} ${100-w} 120Z`);
+  avWrap.style.setProperty('--amp',o.toFixed(2));
+}
+/* Visèmes simplifiés : voyelles ouvertes / arrondies / fermées */
+function lipWord(w){
+  const seq=[...w.toLowerCase()].filter(c=>/[a-zàâéèêëîïôûùü]/.test(c));
+  let t=0;
+  seq.forEach(c=>{ const open=/[aàâ]/.test(c)?1:/[eéèêoô]/.test(c)?.65:/[iîïuûùü]/.test(c)?.35:/[mbp]/.test(c)?0:.25;
+    const wide=/[oôuûù]/.test(c)?.7:/[iîé]/.test(c)?1.2:1; setTimeout(()=>speaking&&mouthTo(open,wide),t); t+=65/(+S.settings.rate||1); });
+  lastBoundary=performance.now();
+}
+let lastBoundary=0;
+function lipFallback(){ /* si le navigateur n'émet pas d'événements « boundary » */
+  if(!speaking) return;
+  if(performance.now()-lastBoundary>400) mouthTo(.25+Math.random()*.6, .9+Math.random()*.3);
+  setTimeout(lipFallback,110);
+}
+function blink(){
+  ['#lidL','#lidR'].forEach(id=>{const l=$(id);l.setAttribute('height','16');setTimeout(()=>l.setAttribute('height','0'),120);});
+  setTimeout(blink, 2200+Math.random()*3500);
+}
+function gaze(){
+  const dx = avWrap.dataset.state==='listening'?0:rnd(-2,2), dy = avWrap.dataset.state==='thinking'?-2:rnd(-1,1);
+  $$('.pupil').forEach(p=>p.setAttribute('transform',`translate(${dx} ${dy})`));
+  setTimeout(gaze, 1200+Math.random()*1800);
+}
+let nodT=0; function nod(){ const n=performance.now(); if(n-nodT<900) return; nodT=n;
+  const h=$('#head'); h.style.transition='transform .25s'; h.style.transformOrigin='100px 140px'; h.style.transform='rotate(2deg) translateY(2px)'; setTimeout(()=>h.style.transform='',260); }
+blink(); gaze();
+function applyAvatar(){
+  const photo = S.settings.avMode==='photo' && S.settings.photo;
+  avWrap.classList.toggle('photo', !!photo); if(photo) $('#photoAvatar').src=S.settings.photo;
+  $('#hdrName').textContent=`— tuteur numérique de ${S.settings.tutorName||'M. Nacer'}`;
+}
+
+/* ---------------- JOURNAL DE CONVERSATION ---------------- */
+let lastTutor='';
+const convo=[]; // pour le LLM
+function add(cls, html){ const d=document.createElement('div'); d.className='msg '+cls; d.innerHTML=html; $('#log').appendChild(d); $('#log').scrollTop=1e9; return d; }
+function sys(t){ add('sys', esc(t)); }
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function tutor(text, opt={}){
+  lastTutor=text;
+  const d=add('tutor '+(opt.cls||''), (opt.tag?`<span class="tag ${opt.tag[0]}">${opt.tag[1]}</span>`:'')+esc(text));
+  convo.push({role:'assistant',content:text}); trimHistory();
+  if(!opt.silent) return speak((opt.tag?opt.tag[1]+'. ':'')+text);
+  return Promise.resolve(d);
+}
+function trimHistory(){ while(convo.length>16) convo.shift(); }
+
+/* ---------------- SESSION PÉDAGOGIQUE ---------------- */
+const sess = {topic:null, ex:null, tries:0, hintLvl:0, start:Date.now(), breakSaid:false, n:0};
+function renderTopics(){
+  const box=$('#topics'); box.innerHTML='';
+  Object.entries(T).forEach(([id,t])=>{
+    const st=profile().topics[id]; const m=st?mastery(st):null;
+    const b=document.createElement('button'); b.className='chip'; b.dataset.topic=id;
+    b.innerHTML=`${esc(t.label)} <small>${m==null?t.sec:Math.round(m*100)+' %'}</small>`;
+    b.onclick=()=>startTopic(id); box.appendChild(b);
+  });
+}
+const mastery = st => st.recent.length ? st.recent.reduce((a,b)=>a+b,0)/st.recent.length : 0;
+
+async function startTopic(id, viaRemediation=false){
+  hush(); sess.topic=id; sess.ex=null;
+  const t=T[id], st=tstat(id);
+  if(!viaRemediation){
+    await tutor(`On travaille : ${t.label}. Pourquoi ? ${t.why}`);
+  }
+  await tutor(t.fiche.vois,{tag:['t-vois','JE VOIS']});
+  await tutor(t.fiche.pense,{tag:['t-pense','JE PENSE']});
+  newExercise(st.level);
+}
+function newExercise(level){
+  const id=sess.topic; if(!id) return tutor('Choisis une notion en haut, ou dis par exemple « loi d\'Ohm ».');
+  const st=tstat(id); level = level||st.level;
+  sess.ex = T[id].gen(level); sess.ex.level=level; sess.tries=0; sess.hintLvl=0; sess.n++;
+  const lvlName=['','Sécurisation','Maîtrise','Transfert pro'][level];
+  return tutor(`Exercice niveau ${level} — ${lvlName}. ${sess.ex.q}`,{cls:'',tag:['t-fais','À TOI']});
+}
+
+function parseNumber(txt){
+  let s=txt.toLowerCase().replace(/−/g,'-').replace(/(\d)\s+(?=\d{3}\b)/g,'$1');
+  const words={zéro:0,zero:0,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,vingt:20,trente:30,quarante:40,cinquante:50,soixante:60,cent:100,mille:1000};
+  s=s.replace(/\bvirgule\b/g,',').replace(/\bmoins\b/g,'-');
+  s=s.replace(/\b(zéro|zero|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt|trente|quarante|cinquante|soixante|cent|mille)\b/g,w=>words[w]);
+  s=s.replace(/-\s+(?=\d)/g,'-').replace(/(\d)\s*,\s*(\d)/g,'$1.$2');
+  const m=s.match(/-?\d+(?:\.\d+)?(?:\s*\/\s*\d+)?/);
+  if(!m) return null;
+  if(m[0].includes('/')){ const [a,b]=m[0].split('/').map(Number); return b?a/b:null; }
+  return parseFloat(m[0]);
+}
+
+async function checkAnswer(v){
+  const ex=sess.ex, st=tstat(sess.topic); sess.tries++;
+  const ok = near(v, ex.a, ex.tol);
+  if(ok){
+    record(true); st.streak++; st.fails=0;
+    const praise = sess.tries===1 ? pick(['Exact du premier coup.','Juste. Propre.','Parfait, c\'est ça.']) : 'Juste ! Tu as corrigé toi-même, c\'est comme ça qu\'on progresse.';
+    await tutor(`${praise} ${fr(ex.a)} ${ex.unit}.`,{cls:'ok'});
+    await tutor(T[sess.topic].fiche.verifie,{tag:['t-verif','JE VÉRIFIE']});
+    if(st.streak>=3 && st.level<3){ st.level++; st.streak=0; save(); await tutor(`Trois réussites d'affilée : tu passes au niveau ${st.level}.`); }
+    else if(st.streak>=3 && st.level===3){ await tutor('Niveau transfert maîtrisé. Tu peux changer de notion ou continuer pour t\'entraîner.'); st.streak=0; }
+    save(); renderTopics(); return newExercise();
+  }
+  const diag = ex.diag && ex.diag(v);
+  if(diag){ (st.errors[diag]=(st.errors[diag]||0)+1); }
+  if(sess.tries===1){ save(); return tutor(diag ? `Pas encore. ${diag} Réessaie.` : 'Pas encore. Relis ce qu\'on cherche et quelle formule s\'applique. Réessaie.',{cls:'ko'}); }
+  if(sess.tries===2){ save(); return tutor(`Indice : ${ex.steps[0]}${ex.steps[1]?' — puis '+ex.steps[1]:''}. À toi de finir.`,{cls:'ko',tag:['t-pense','INDICE']}); }
+  // 3e échec : correction guidée + remédiation éventuelle
+  record(false); st.streak=0; st.fails++;
+  if(st.level>1 && st.fails>=2){ st.level--; st.fails=0; }
+  save(); renderTopics();
+  await tutor(`On le fait ensemble. ${ex.steps.map(s=>s.replace(/\.$/,'')).join('. ')}.`,{tag:['t-fais','JE FAIS']});
+  const pre=T[sess.topic].prereq;
+  if(pre && tstat(sess.topic).recent.slice(-3).filter(x=>!x).length>=2){
+    await tutor(`Je pense que le blocage vient d'un prérequis : ${T[pre].label}. On fait un détour rapide, puis on revient.`);
+    sess.returnTo=sess.topic; return startTopic(pre,true);
+  }
+  return newExercise();
+}
+function record(ok){
+  const st=tstat(sess.topic); st.attempts++; if(ok) st.success++;
+  st.recent.push(ok?1:0); if(st.recent.length>8) st.recent.shift();
+  const p=profile(); p.log.push({t:Date.now(),topic:sess.topic,lvl:sess.ex.level,ok,tries:sess.tries}); if(p.log.length>400) p.log.shift();
+  if(ok && sess.returnTo && sess.topic!==sess.returnTo && mastery(st)>=.67 && st.recent.length>=2){
+    const back=sess.returnTo; sess.returnTo=null; setTimeout(()=>{ tutor(`Prérequis consolidé. On revient à : ${T[back].label}.`).then(()=>{ sess.topic=back; newExercise(); }); },50);
+  }
+}
+
+/* ---------------- ROUTAGE DES INTENTIONS ---------------- */
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const topicKeys = {ohm:/\bohm|loi d.?ohm|resistance/,puissance:/puissance|cos ?phi|watt/,energie:/energie|kwh|facture|consommation/,rendement:/rendement/,
+  equation:/equation|resoudre/,pourcentage:/pourcent|%|remise|taux/,derivee:/deriv|tangente/,affine:/affine|coefficient directeur|droite/,relatifs:/relatif|negatif|signe/,conversions:/conversion|convertir|unite/};
+
+async function handleUser(raw){
+  const txt=raw.trim(); if(!txt) return;
+  add('user', esc(txt)); convo.push({role:'user',content:txt}); trimHistory();
+  breakCheck();
+  const n=norm(txt);
+  if(/^(stop|tais.?toi|silence|chut)\b/.test(n)) return hush();
+  if(/\b(repete|redis|j.?ai pas entendu)\b/.test(n)) return lastTutor && speak(lastTutor);
+  if(/\b(bilan|progression|ou j.?en suis)\b/.test(n)) return tutor(bilanText());
+  if(/\b(indice|aide|help|un coup de pouce)\b/.test(n) && sess.ex){ sess.hintLvl++; const s=sess.ex.steps; return tutor(sess.hintLvl===1?`Indice : ${s[0]}.`:sess.hintLvl===2?`Indice : ${s.slice(0,2).join(' — ')}.`:`Dernier indice : ${s.slice(0,-1).join(' — ')}. Il reste le calcul final.`,{tag:['t-pense','INDICE']}); }
+  if(/\b(suivant|autre exercice|encore|on continue)\b/.test(n) && sess.topic) return newExercise();
+  if(/\b(explique|comprends? pas|methode|comment on fait|rappel)\b/.test(n) && sess.topic && !S.settings.apiKey){ const f=T[sess.topic].fiche;
+    await tutor(f.vois,{tag:['t-vois','JE VOIS']}); await tutor(f.pense,{tag:['t-pense','JE PENSE']}); await tutor(f.fais,{tag:['t-fais','JE FAIS']}); await tutor(`Piège classique : ${T[sess.topic].piege}`,{tag:['t-verif','PIÈGE']}); return; }
+  for(const [id,re] of Object.entries(topicKeys)){ if(re.test(n) && /\b(travailler|faire|revoir|on fait|exercice|parle|veux|commence|chapitre)\b|^\S+( \S+)?$/.test(n)) return startTopic(id); }
+  // Réponse chiffrée à l'exercice en cours → correction EXACTE (jamais le LLM)
+  if(sess.ex){ const v=parseNumber(txt); if(v!=null && txt.length<40) return checkAnswer(v); }
+  // Sinon : dialogue libre
+  if(S.settings.apiKey) return askLLM(txt);
+  return tutor(sess.ex ? 'Donne-moi ta réponse chiffrée, ou dis « indice », « explique », « suivant ».' : 'Je suis en mode hors ligne : choisis une notion (par exemple « loi d\'Ohm » ou « dérivées »). Avec une clé IA dans Réglages, je peux aussi discuter librement et lire tes exercices à la caméra.');
+}
+
+function bilanText(){
+  const p=profile(), rows=Object.entries(p.topics).filter(([,s])=>s.attempts);
+  if(!rows.length) return 'Pas encore de bilan : fais quelques exercices.';
+  const parts=rows.map(([id,s])=>`${T[id].label} : ${Math.round(mastery(s)*100)} %, niveau ${s.level}`);
+  const weak=rows.sort((a,b)=>mastery(a[1])-mastery(b[1]))[0];
+  return `Bilan. ${parts.join(' ; ')}. Priorité : ${T[weak[0]].label}.`;
+}
+function breakCheck(){
+  const min=(Date.now()-sess.start)/60000;
+  if(!sess.breakSaid && min>=(+S.settings.breakMin||25)){ sess.breakSaid=true; tutor(`Ça fait ${Math.round(min)} minutes qu'on travaille. Ton cerveau consolide mieux avec une pause : 5 minutes loin de l'écran, puis on reprend.`); }
+}
+
+/* ---------------- CERVEAU IA (optionnel, clé de l'utilisateur) ---------------- */
+let client=null, clientKey='';
+async function getClient(){
+  if(client && clientKey===S.settings.apiKey) return client;
+  const {default:Anthropic} = await import('https://esm.sh/@anthropic-ai/sdk');
+  client = new Anthropic({apiKey:S.settings.apiKey, dangerouslyAllowBrowser:true}); clientKey=S.settings.apiKey; return client;
+}
+function systemPrompt(){
+  const p=profile(), track={melec:'Terminale Bac Pro MELEC',bts:'BTS Électrotechnique',lycee:'lycée',particulier:'cours particulier'}[S.settings.track];
+  const mem=Object.entries(p.topics).filter(([,s])=>s.attempts).map(([id,s])=>{const top=Object.entries(s.errors).sort((a,b)=>b[1]-a[1])[0];return `- ${T[id].label} : maîtrise ${Math.round(mastery(s)*100)} %, niveau ${s.level}${top?`, erreur fréquente : ${top[0]}`:''}`;}).join('\n')||'- aucune donnée encore';
+  return `Tu es Avatar Live, le tuteur numérique de ${S.settings.tutorName||'M. Nacer'}, professeur de mathématiques et sciences physiques (Maths au Cube). Tu parles à un apprenant de ${track}, souvent fragile en maths, qui t'entend à l'oral.
+
+Style oral : phrases courtes, une idée à la fois, 2 à 4 phrases maximum par réponse, pas de Markdown, pas de listes, pas de LaTeX. Écris les formules en mots simples (« U égale R fois I »). Tutoiement bienveillant, ton direct et encourageant.
+
+Méthode : socratique. Ne donne jamais directement la solution d'un exercice : pose une question qui fait avancer d'un pas. Structure les méthodes en JE VOIS (l'indice), JE PENSE (la méthode), JE FAIS (la procédure), JE VÉRIFIE (le contrôle). Vérifie les prérequis (signes, fractions, conversions d'unités) au moindre doute. Relie les notions au métier d'électricien quand c'est authentique (moteurs, disjoncteurs, câbles, capteurs, factures, sécurité).
+
+Exactitude : si tu n'es pas sûr d'un calcul, dis-le et propose de vérifier ensemble. Respecte les programmes officiels français.
+
+Éthique : tu es une IA, jamais une personne ; ne prétends pas avoir des émotions ni une vie. Si l'apprenant parle de difficultés personnelles, de détresse ou de harcèlement, réponds avec bienveillance en une phrase et invite-le à en parler à son professeur ou à un adulte de confiance. Pas de données personnelles.
+
+Mémoire pédagogique de l'apprenant (pseudonyme) :
+${mem}
+${sess.ex?`Exercice en cours : ${sess.ex.q} (ne donne pas le résultat ; la correction chiffrée est faite par le moteur exact).`:''}`;
+}
+async function askLLM(text, image){
+  setState('thinking');
+  const content = image ? [{type:'image',source:{type:'base64',media_type:'image/jpeg',data:image}},{type:'text',text}] : text;
+  const msgs = convo.slice(0,-1).filter(m=>typeof m.content==='string').concat([{role:'user',content}]);
+  // l'API exige une alternance commençant par « user »
+  while(msgs.length && msgs[0].role!=='user') msgs.shift();
+  const merged=[]; msgs.forEach(m=>{ const last=merged[merged.length-1]; if(last&&last.role===m.role&&typeof last.content==='string'&&typeof m.content==='string') last.content+='\n'+m.content; else merged.push({...m}); });
+  const bubble=add('tutor',''); let full='', buf='', t0=performance.now(), first=true;
+  try{
+    const c=await getClient();
+    const stream = c.beta.messages.stream({
+      model:S.settings.model, max_tokens:1024, system:systemPrompt(), messages:merged,
+      output_config:{effort:'low'},
+      ...(S.settings.model.startsWith('claude-haiku')?{}:{betas:['server-side-fallback-2026-07-01'],fallbacks:'default'})
+    });
+    for await (const ev of stream){
+      if(ev.type==='content_block_delta' && ev.delta.type==='text_delta'){
+        if(first){ first=false; bubble.dataset.ttft=Math.round(performance.now()-t0); }
+        full+=ev.delta.text; buf+=ev.delta.text; bubble.textContent=full; $('#log').scrollTop=1e9;
+        // on parle phrase par phrase dès qu'elle est complète → latence perçue minimale
+        const m=buf.match(/^([\s\S]*?[.!?])\s/); if(m){ speak(m[1]); buf=buf.slice(m[0].length); }
+      }
+    }
+    const fin=await stream.finalMessage();
+    if(fin.stop_reason==='refusal'){ full='Je ne peux pas répondre à ça. Revenons aux maths, ou parle-en à ton professeur.'; bubble.textContent=full; buf=full; }
+    if(buf.trim()) speak(buf.trim());
+    lastTutor=full; convo.push({role:'assistant',content:full}); trimHistory();
+    bubble.title=`Premier mot en ${bubble.dataset.ttft||'?'} ms`;
+    if(!speaking) setState(mic.on?'listening':'idle');
+  }catch(e){
+    bubble.remove(); setState('idle');
+    const msg=String(e&&e.message||e);
+    sys(/401|authentication/i.test(msg)?'Clé API refusée : vérifie-la dans Réglages.':/fetch|network|Failed/i.test(msg)?'Pas de connexion à l\'IA : je repasse en mode hors ligne.':'Erreur IA : '+msg.slice(0,160));
+    if(!/401/.test(msg)) tutor('Je continue sans IA : choisis une notion et on s\'entraîne.',{silent:false});
+  }
+}
+
+/* ---------------- VISION : lire un exercice ---------------- */
+let camStream=null, shot=null;
+$('#camBtn').onclick=async()=>{
+  shot=null; $('#snap').style.display='none'; $('#video').style.display='block'; $('#camDlg').showModal();
+  if(!S.settings.apiKey) $('#camNote').textContent='⚠ Lecture d\'exercice : clé IA requise (Réglages). L\'image n\'est pas conservée.';
+  try{ camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false}); $('#video').srcObject=camStream; }
+  catch(_){ $('#video').style.display='none'; $('#camNote').textContent='Caméra indisponible : importe une photo de l\'exercice.'; }
+};
+function closeCam(){ if(camStream) camStream.getTracks().forEach(t=>t.stop()); camStream=null; $('#camDlg').close(); }
+$('#camClose').onclick=closeCam;
+function toJpeg(src,w,h){ const k=Math.min(1,1280/Math.max(w,h)); const c=document.createElement('canvas'); c.width=w*k; c.height=h*k; c.getContext('2d').drawImage(src,0,0,c.width,c.height); return c.toDataURL('image/jpeg',.85); }
+async function sendShot(dataUrl){
+  closeCam(); add('user',`<img src="${dataUrl}" alt="exercice" style="max-width:220px;border-radius:10px">`);
+  if(!S.settings.apiKey) return tutor('Pour lire ton exercice, il faut activer le mode IA dans Réglages. En attendant, dicte-moi l\'énoncé.');
+  convo.push({role:'user',content:'[photo d\'exercice]'});
+  askLLM('Voici une photo de mon exercice. Dis-moi en une phrase ce que tu lis, puis pose-moi une seule question pour commencer (JE VOIS). Ne donne pas la solution.', dataUrl.split(',')[1]);
+}
+$('#shootBtn').onclick=()=>{ const v=$('#video'); if(!v.videoWidth) return; sendShot(toJpeg(v,v.videoWidth,v.videoHeight)); };
+$('#shotFile').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const img=new Image(); img.onload=()=>sendShot(toJpeg(img,img.naturalWidth,img.naturalHeight)); img.src=URL.createObjectURL(f); };
+
+/* ---------------- PROGRESSION ---------------- */
+function renderProgress(){
+  const p=profile(); $('#pgName').textContent=S.settings.pseudo||'invité';
+  const rows=Object.entries(p.topics); const att=rows.reduce((a,[,s])=>a+s.attempts,0), suc=rows.reduce((a,[,s])=>a+s.success,0);
+  const days=new Set(p.log.map(l=>new Date(l.t).toDateString())).size;
+  $('#kpis').innerHTML=`<div><b>${att}</b>exercices</div><div><b>${att?Math.round(suc/att*100):0} %</b>de réussite</div><div><b>${rows.filter(([,s])=>mastery(s)>=.75&&s.level>=2).length}</b>notions maîtrisées</div><div><b>${days}</b>jours de travail</div>`;
+  $('#pgTable').innerHTML = Object.keys(T).map(id=>{const s=p.topics[id]; if(!s||!s.attempts) return `<tr><td>${T[id].label}</td><td>—</td><td><div class="bar"><i style="width:0"></i></div></td><td>0</td><td></td></tr>`;
+    const m=mastery(s), top=Object.entries(s.errors).sort((a,b)=>b[1]-a[1])[0];
+    return `<tr><td>${T[id].label}</td><td>N${s.level}</td><td><div class="bar"><i style="width:${Math.round(m*100)}%;background:${m>=.75?'var(--green)':m>=.4?'var(--orange)':'var(--red)'}"></i></div></td><td>${s.attempts}</td><td class="note">${top?esc(top[0]):''}</td></tr>`;}).join('');
+  const tried=Object.entries(p.topics).filter(([,s])=>s.attempts);
+  const weak=tried.sort((a,b)=>mastery(a[1])-mastery(b[1]))[0];
+  $('#pgNext').textContent = !weak ? 'Commencer par la loi d\'Ohm (niveau 1) pour situer l\'apprenant.' :
+    mastery(weak[1])<.4 && T[weak[0]].prereq ? `Remédiation : ${T[T[weak[0]].prereq].label}, puis retour à ${T[weak[0]].label}.` :
+    `Consolider ${T[weak[0]].label} (niveau ${weak[1].level}), puis viser le niveau transfert.`;
+}
+$('#exportBtn').onclick=()=>{
+  const p=profile(), pseudo=(S.settings.pseudo||'invite').replace(/[^\w-]/g,'');
+  const data={format:'MathsAuCube.AvatarLive.SAFE',version:'1.0',exported:new Date().toISOString(),pseudo,track:S.settings.track,
+    topics:Object.fromEntries(Object.entries(p.topics).map(([id,s])=>[id,{label:T[id].label,level:s.level,attempts:s.attempts,success:s.success,mastery:round(mastery(s),2),errors:s.errors}])),log:p.log};
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  a.download=`AvatarLive_SAFE_${pseudo}_${new Date().toISOString().slice(0,10)}.json`; a.click();
+};
+$('#importFile').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ const d=JSON.parse(t); if(d.format!=='MathsAuCube.AvatarLive.SAFE') throw 0;
+  const p=profile(); Object.entries(d.topics).forEach(([id,s])=>{ if(!T[id]) return; p.topics[id]={level:s.level,attempts:s.attempts,success:s.success,streak:0,fails:0,recent:Array(Math.min(8,s.attempts)).fill(0).map((_,i)=>i<Math.round(s.mastery*Math.min(8,s.attempts))?1:0),errors:s.errors||{}}; });
+  p.log=d.log||p.log; save(); renderProgress(); renderTopics(); sys('Profil importé.'); }catch(_){ sys('Fichier non reconnu.'); } }); };
+$('#resetBtn').onclick=()=>{ if(confirm(`Effacer toute la progression de « ${S.settings.pseudo||'invité'} » sur cet appareil ?`)){ delete S.profiles[S.settings.pseudo||'invité']; save(); renderProgress(); renderTopics(); } };
+
+/* ---------------- RÉGLAGES ---------------- */
+function bindSettings(){
+  ['pseudo','track','tutorName','avMode','voice','rate','breakMin','apiKey','model'].forEach(k=>{
+    const el=$('#'+k); if(S.settings[k]!=null && S.settings[k]!=='') el.value=S.settings[k];
+    el.addEventListener('change',()=>{ S.settings[k]=el.value.trim?el.value.trim():el.value;
+      if(k==='pseudo' && /\s/.test(S.settings.pseudo) && /^[A-ZÀ-Ü][a-zà-ü]+ [A-ZÀ-Ü]/.test(S.settings.pseudo)) sys('⚠ Ce pseudonyme ressemble à un nom réel. Préfère un pseudo (ex : Volt-17).');
+      save(); applyAvatar(); renderTopics(); });
+  });
+  $('#photoFile').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const img=new Image(); img.onload=()=>{
+    const k=Math.min(1,512/Math.max(img.naturalWidth,img.naturalHeight)); const c=document.createElement('canvas'); c.width=img.naturalWidth*k; c.height=img.naturalHeight*k;
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height); S.settings.photo=c.toDataURL('image/jpeg',.85); S.settings.avMode='photo'; $('#avMode').value='photo'; save(); applyAvatar(); };
+    img.src=URL.createObjectURL(f); };
+  $('#testApi').onclick=async()=>{
+    S.settings.apiKey=$('#apiKey').value.trim(); S.settings.model=$('#model').value; save();
+    if(!S.settings.apiKey) return $('#apiStatus').textContent='Aucune clé : le mode hors ligne reste actif.';
+    $('#apiStatus').textContent='Test en cours…'; const t0=performance.now();
+    try{ const c=await getClient(); const r=await c.messages.create({model:S.settings.model,max_tokens:64,output_config:{effort:'low'},messages:[{role:'user',content:'Réponds juste : OK'}]});
+      $('#apiStatus').textContent=`✅ Connecté (${S.settings.model}) — réponse en ${Math.round(performance.now()-t0)} ms.`; }
+    catch(e){ $('#apiStatus').textContent='❌ '+String(e.message||e).slice(0,200); }
+  };
+}
+
+/* ---------------- NAVIGATION & DÉMARRAGE ---------------- */
+$$('nav.tabs button').forEach(b=>b.onclick=()=>{ $$('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b)); $$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v)); if(b.dataset.v==='progres') renderProgress(); });
+$('#micBtn').onclick=()=>{ if(synth&&!speaking) synth.speak(new SpeechSynthesisUtterance('')); mic.on?stopMic():startMic(); };
+$('#stopBtn').onclick=()=>{ hush(); };
+$('#composer').onsubmit=e=>{ e.preventDefault(); const v=$('#input').value; $('#input').value=''; if(speaking) hush(); handleUser(v); };
+$$('[data-say]').forEach(b=>b.onclick=()=>{ if(speaking) hush(); handleUser(b.dataset.say); });
+document.addEventListener('keydown',e=>{ if(e.code==='Space' && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='SELECT'){ e.preventDefault(); $('#micBtn').click(); } });
+if(!SR){ $('#micHint').textContent='Reconnaissance vocale indisponible ici (Chrome/Edge requis). Le clavier fonctionne ; l\'avatar parle quand même.'; }
+
+bindSettings(); applyAvatar(); renderTopics();
+profile().sessions++; save();
+const who=S.settings.pseudo?` ${S.settings.pseudo}`:'';
+tutor(`Salut${who} ! Je suis l'avatar IA de ${S.settings.tutorName||'M. Nacer'}. Choisis une notion en haut, ou dis-moi sur quoi tu veux travailler. Tu peux me couper la parole à tout moment.`,{silent:true});
+window.__avatar={T,handleUser,parseNumber,sess,profile,mastery,sayable,setClient:c=>{client=c;clientKey=S.settings.apiKey;},S,systemPrompt}; // hook de test
+</script>
+</body>
+</html>
